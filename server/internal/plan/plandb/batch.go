@@ -76,8 +76,8 @@ func (b *InsertPlannedExerciseBatchResults) Close() error {
 }
 
 const insertTarget = `-- name: InsertTarget :batchexec
-INSERT INTO planned_targets (id, planned_exercise_id, position, set_type, sets, reps, weight, time, rpe_min, rpe_max, notes)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO planned_targets (id, planned_exercise_id, position, set_type, sets, reps, weight, time, rpe_min, rpe_max, notes, arm)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type InsertTargetBatchResults struct {
@@ -98,6 +98,7 @@ type InsertTargetParams struct {
 	RpeMin            *float64
 	RpeMax            *float64
 	Notes             string
+	Arm               string
 }
 
 func (q *Queries) InsertTarget(ctx context.Context, arg []InsertTargetParams) *InsertTargetBatchResults {
@@ -115,6 +116,7 @@ func (q *Queries) InsertTarget(ctx context.Context, arg []InsertTargetParams) *I
 			a.RpeMin,
 			a.RpeMax,
 			a.Notes,
+			a.Arm,
 		}
 		batch.Queue(insertTarget, vals...)
 	}

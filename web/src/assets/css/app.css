@@ -35,6 +35,19 @@
     background-color: #ffffff;
   }
 
+  /* Quick taps, like confirming a delete or stepping a weight, must not
+     double tap zoom on phones. Pinch zoom still works. */
+  html,
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  label,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
   html.dark,
   html.dark body {
     background-color: #0a0a0a;

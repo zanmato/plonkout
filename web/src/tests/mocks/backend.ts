@@ -208,6 +208,7 @@ function toTemplate(seed: TemplateSeed): Template {
 
 function toTarget(seed: TargetSeed): Target {
   return {
+    arm: "",
     notes: "",
     reps: null,
     rpeMax: null,
@@ -347,7 +348,8 @@ function compareTarget(target: Target, planned: PlannedExercise, sets: LoggedSet
       if (target.reps !== null && (set.reps === null || set.reps < target.reps)) met = false;
       if (target.weight !== null) {
         let expected = target.weight;
-        if (i > 0 && planned.offArmPercent !== null) expected = (expected * planned.offArmPercent) / 100;
+        // A one arm target lists that arm's own weight
+        if (i > 0 && !target.arm && planned.offArmPercent !== null) expected = (expected * planned.offArmPercent) / 100;
         if (set.weight === null || set.weight + weightTolerance < expected) met = false;
       }
     });
@@ -403,6 +405,7 @@ function prefill(plan: Plan, session: Session): WorkoutSeed {
       sets: planned.targets.flatMap((target) =>
         Array.from({ length: target.sets }, (_, i) => {
           const set = { targetId: target.id, targetSeq: i + 1 };
+          if (target.arm) return [{ ...set, arm: target.arm }];
           return planned.singleArm
             ? [{ ...set, arm: dominant } as const, { ...set, arm: offArm } as const]
             : [set];

@@ -21,6 +21,7 @@ const target = (fields: Partial<Target> = {}): Target => ({
   rpeMin: 8,
   rpeMax: 9,
   notes: "",
+  arm: "",
   ...fields,
 });
 
@@ -35,6 +36,10 @@ describe("offArmWeight", () => {
 
 describe("targetWeightFor", () => {
   const planned = { singleArm: true, offArmPercent: 80 };
+
+  it("gives a one arm target its listed weight, even on the off arm", () => {
+    expect(targetWeightFor(target({ arm: "left" }), planned, "left", "right")).toBe(145);
+  });
 
   it("gives the dominant arm the listed weight", () => {
     expect(targetWeightFor(target(), planned, "right", "right")).toBe(145);

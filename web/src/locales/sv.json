@@ -360,6 +360,8 @@
     "exerciseCount": "{count} övning | {count} övningar",
     "targetsMet": "{met}/{total} mål nådda",
     "offArm": "Svaga armen {percent}%",
+    "leftOnly": "Bara vänster",
+    "rightOnly": "Bara höger",
     "nextPlanned": "Nästa planerade",
     "chip": "Program: {label}",
     "asPlanned": "Som planerat",

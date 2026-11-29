@@ -142,7 +142,8 @@ func compareTarget(target Target, planned PlannedExercise, rows []plandb.ListAct
 			}
 			if target.Weight != nil {
 				expected := *target.Weight
-				if i > 0 && planned.OffArmPercent != nil {
+				// A one arm target lists that arm's own weight.
+				if i > 0 && target.Arm == "" && planned.OffArmPercent != nil {
 					expected = expected * *planned.OffArmPercent / 100
 				}
 				if s.Weight == nil || *s.Weight+weightTolerance < expected {

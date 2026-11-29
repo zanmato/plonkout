@@ -13,6 +13,7 @@ const target = (fields: Partial<Target> = {}): Target => ({
   rpeMin: 8,
   rpeMax: 9,
   notes: "",
+  arm: "",
   ...fields,
 });
 

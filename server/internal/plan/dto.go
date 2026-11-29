@@ -17,6 +17,7 @@ type Target struct {
 	RPEMin  *float64  `json:"rpeMin"`
 	RPEMax  *float64  `json:"rpeMax"`
 	Notes   string    `json:"notes"`
+	Arm     string    `json:"arm" enum:",left,right" doc:"One arm only, empty for the exercise's usual arms."`
 }
 
 // PlannedExercise is an exercise of a planned session with its targets.
@@ -72,11 +73,12 @@ type TargetInput struct {
 	SetType string   `json:"setType" maxLength:"60" doc:"A free label, e.g. Top set, Back-off, Volume (3s hold), TEST attempt 2."`
 	Sets    int32    `json:"sets" minimum:"1" maximum:"50" doc:"How many sets of this prescription."`
 	Reps    *int32   `json:"reps,omitempty" minimum:"0" maximum:"1000"`
-	Weight  *float64 `json:"weight,omitempty" minimum:"0" doc:"In the user's weight unit, for the dominant arm on single arm exercises."`
+	Weight  *float64 `json:"weight,omitempty" minimum:"0" doc:"In the user's weight unit, for the dominant arm on single arm exercises unless arm is set."`
 	Time    string   `json:"time,omitempty" maxLength:"32" doc:"For holds and cardio, e.g. 0:30."`
 	RPEMin  *float64 `json:"rpeMin,omitempty" minimum:"0" maximum:"10"`
 	RPEMax  *float64 `json:"rpeMax,omitempty" minimum:"0" maximum:"10"`
 	Notes   string   `json:"notes,omitempty" maxLength:"500"`
+	Arm     string   `json:"arm,omitempty" enum:",left,right" doc:"Only this arm does these sets, e.g. left while the right arm heals. The weight is then for that arm, offArmPercent does not apply. Leave it out for the exercise's usual arms."`
 }
 
 // PlannedExerciseInput plans an exercise, referenced by its name.

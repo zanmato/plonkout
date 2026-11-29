@@ -226,6 +226,70 @@ func TestStartSessionPrefillsTargetsAndCompares(t *testing.T) {
 	}
 }
 
+// A target for one arm only, e.g. the off arm while the other heals, gets
+// only that arm's sets at its own listed weight.
+func TestOneArmTarget(t *testing.T) {
+	h := apitest.New(t)
+	u := newUserWithExercises(t, h)
+	h.Expect(h.Do(http.MethodPut, "/settings/dominantArm", map[string]any{"value": "right"}, u.Session), http.StatusNoContent)
+
+	in := plan.PlanInput{Name: "Rehab", Sessions: []plan.SessionInput{{
+		Label: "W1 A",
+		Exercises: []plan.PlannedExerciseInput{{
+			Exercise: "Side Pressure", OffArmPercent: ptr(82.5),
+			Targets: []plan.TargetInput{
+				{SetType: "Left only", Sets: 2, Reps: ptr(int32(5)), Weight: ptr(20.0), Arm: "left"},
+				{SetType: "Both", Sets: 1, Reps: ptr(int32(5)), Weight: ptr(20.0)},
+			},
+		}},
+	}}}
+	var p plan.Plan
+	h.Expect(h.Do(http.MethodPost, "/plans", in, u.Session), http.StatusCreated).Decode(t, &p)
+	if got := p.Sessions[0].Exercises[0].Targets[0].Arm; got != "left" {
+		t.Fatalf("the target's arm is kept, got %q", got)
+	}
+
+	bad := in
+	bad.Sessions = []plan.SessionInput{in.Sessions[0]}
+	bad.Sessions[0].Exercises = []plan.PlannedExerciseInput{in.Sessions[0].Exercises[0]}
+	bad.Sessions[0].Exercises[0].Targets = []plan.TargetInput{{Sets: 1, Arm: "both"}}
+	h.Expect(h.Do(http.MethodPost, "/plans", bad, u.Session), http.StatusUnprocessableEntity)
+
+	var started struct{ WorkoutID uuid.UUID }
+	h.Expect(h.Do(http.MethodPost, "/planned-sessions/"+p.Sessions[0].ID.String()+"/start", nil, u.Session), http.StatusOK).Decode(t, &started)
+	var w workout.Workout
+	h.Expect(h.Do(http.MethodGet, "/workouts/"+started.WorkoutID.String(), nil, u.Session), http.StatusOK).Decode(t, &w)
+	sets := w.Exercises[0].Sets
+	arms := make([]string, len(sets))
+	for i, s := range sets {
+		arms[i] = s.Arm
+	}
+	if len(arms) != 4 || arms[0] != "left" || arms[1] != "left" || arms[2] != "right" || arms[3] != "left" {
+		t.Fatalf("expected left, left, then a set per arm, got %v", arms)
+	}
+
+	// The left arm lifts the listed 20, not 82.5% of it.
+	for i := range sets {
+		weight, reps := 20.0, int32(5)
+		if i == 3 {
+			weight = plan.OffArmWeight(20, 82.5)
+		}
+		sets[i].Weight, sets[i].Reps = &weight, &reps
+	}
+	ended := time.Now()
+	update := workout.WorkoutUpdate{WorkoutInput: workout.WorkoutInput{
+		Name: w.Name, Started: w.Started, Ended: &ended, Exercises: w.Exercises,
+	}, Revision: w.Revision}
+	h.Expect(h.Do(http.MethodPut, "/workouts/"+w.ID.String(), update, u.Session), http.StatusOK)
+
+	var withActuals plan.Plan
+	h.Expect(h.Do(http.MethodGet, "/plans/"+p.ID.String()+"?actuals=true", nil, u.Session), http.StatusOK).Decode(t, &withActuals)
+	targets := withActuals.Sessions[0].Comparison.Exercises[0].Targets
+	if !targets[0].Met || targets[0].Done != 2 || !targets[1].Met {
+		t.Fatalf("both targets were met: %+v", targets)
+	}
+}
+
 func TestSkipReorderAndEdit(t *testing.T) {
 	h := apitest.New(t)
 	u := newUserWithExercises(t, h)

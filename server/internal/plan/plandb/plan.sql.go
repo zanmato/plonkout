@@ -504,7 +504,7 @@ func (q *Queries) ListSessions(ctx context.Context, planIds []uuid.UUID) ([]List
 }
 
 const listTargets = `-- name: ListTargets :many
-SELECT id, user_id, planned_exercise_id, position, set_type, sets, reps, weight, time, rpe_min, rpe_max, notes FROM planned_targets
+SELECT id, user_id, planned_exercise_id, position, set_type, sets, reps, weight, time, rpe_min, rpe_max, notes, arm FROM planned_targets
 WHERE planned_exercise_id = ANY($1::uuid[])
 ORDER BY planned_exercise_id, position
 `
@@ -531,6 +531,7 @@ func (q *Queries) ListTargets(ctx context.Context, plannedExerciseIds []uuid.UUI
 			&i.RpeMin,
 			&i.RpeMax,
 			&i.Notes,
+			&i.Arm,
 		); err != nil {
 			return nil, err
 		}

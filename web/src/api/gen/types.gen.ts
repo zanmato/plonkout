@@ -861,6 +861,10 @@ export type Summary = {
 };
 
 export type Target = {
+    /**
+     * One arm only, empty for the exercise's usual arms.
+     */
+    arm: '' | 'left' | 'right';
     id: string;
     notes: string;
     reps: number | null;
@@ -884,6 +888,10 @@ export type TargetComparison = {
 };
 
 export type TargetInput = {
+    /**
+     * Only this arm does these sets, e.g. left while the right arm heals. The weight is then for that arm, offArmPercent does not apply. Leave it out for the exercise's usual arms.
+     */
+    arm?: '' | 'left' | 'right';
     notes?: string;
     reps?: number;
     rpeMax?: number;
@@ -901,7 +909,7 @@ export type TargetInput = {
      */
     time?: string;
     /**
-     * In the user's weight unit, for the dominant arm on single arm exercises.
+     * In the user's weight unit, for the dominant arm on single arm exercises unless arm is set.
      */
     weight?: number;
 };

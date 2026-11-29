@@ -18,6 +18,7 @@ A plan is an ordered queue of sessions. The user opens the app, picks the next s
 - A session has a label such as "W3 A", optional week and day, and an intensity: heavy for a tough day (typically day A), light for a volume day (day B).
 - Each planned exercise names an exercise from list_exercises and has targets. A target is a group of sets with one prescription: setType is a free label (Top set, Back-off, Volume (3s hold), Deload, TEST attempt 2), then sets, reps or time, weight and an optional RPE range.
 - Single arm exercises: the weight is for the dominant arm. Set offArmPercent (for example 82.5) and the other arm works at that share.
+- One arm only ("just the left arm", an injured arm): set the target's arm to left or right. Only that arm gets sets, at the target's weight as written, offArmPercent does not apply. Do not plan both arms and add a note instead.
 - Put cues and conditional rules in the exercise's notes, e.g. "If week 6 moved fast, make attempt 4 182.5". When the condition has played out, apply it with update_session.
 - Only pending sessions can be changed. Started, completed and skipped ones are history.
 - Exercise names must match the list, ignoring case. An unknown name is refused with suggestions; set createMissingExercises only when the user really does a new exercise.

@@ -293,6 +293,7 @@ type PlannedTarget struct {
 	RpeMin            *float64
 	RpeMax            *float64
 	Notes             string
+	Arm               string
 }
 
 type Setting struct {

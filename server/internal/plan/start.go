@@ -72,7 +72,8 @@ func (s *Service) Start(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 // prefill turns a session into a workout. Every set of every target becomes
 // a logged set linked to it, with nothing entered yet: the app shows the
 // target as a placeholder until the set is done. A single arm exercise gets a
-// set for each arm, the off arm's at its share of the weight.
+// set for each arm, the off arm's at its share of the weight, unless the
+// target is for one arm only.
 func prefill(planName string, session Session, dominant string, started time.Time) workout.WorkoutInput {
 	offArm := "left"
 	if dominant == "left" {
@@ -106,6 +107,10 @@ func prefill(planName string, session Session, dominant string, started time.Tim
 		for _, target := range planned.Targets {
 			targetID := target.ID
 			for seq := int32(1); seq <= target.Sets; seq++ {
+				if target.Arm != "" {
+					exercise.Sets = append(exercise.Sets, prescribed(targetID, seq, target.Arm))
+					continue
+				}
 				if !planned.SingleArm {
 					exercise.Sets = append(exercise.Sets, prescribed(targetID, seq, ""))
 					continue

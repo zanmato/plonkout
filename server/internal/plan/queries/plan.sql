@@ -73,8 +73,8 @@ INSERT INTO planned_exercises (id, session_id, position, exercise_id, notes, off
 VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: InsertTarget :batchexec
-INSERT INTO planned_targets (id, planned_exercise_id, position, set_type, sets, reps, weight, time, rpe_min, rpe_max, notes)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+INSERT INTO planned_targets (id, planned_exercise_id, position, set_type, sets, reps, weight, time, rpe_min, rpe_max, notes, arm)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: ListPlannedExercises :many
 SELECT pe.*, e.name AS exercise_name, e.muscle_group, e.type AS exercise_type,

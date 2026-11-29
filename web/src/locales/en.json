@@ -365,6 +365,8 @@
     "exerciseCount": "{count} exercise | {count} exercises",
     "targetsMet": "{met}/{total} targets met",
     "offArm": "Off arm {percent}%",
+    "leftOnly": "Left only",
+    "rightOnly": "Right only",
     "nextPlanned": "Next planned",
     "chip": "Plan: {label}",
     "asPlanned": "As planned",

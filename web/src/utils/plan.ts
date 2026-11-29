@@ -22,7 +22,8 @@ export function offArmWeight(weight: number, percent: number): number {
 
 /**
  * The weight a set of a target is planned at. Targets list the dominant arm's
- * weight, a single arm exercise's off arm set gets its share of it.
+ * weight, a single arm exercise's off arm set gets its share of it. A target
+ * for one arm only lists that arm's own weight.
  */
 export function targetWeightFor(
   target: Target,
@@ -30,7 +31,7 @@ export function targetWeightFor(
   arm: Arm,
   dominantArm: DominantArm,
 ): number | null {
-  if (target.weight === null) return null;
+  if (target.weight === null || target.arm) return target.weight;
   const offArm = planned?.singleArm && arm && arm !== "both" && arm !== dominantArm;
   if (offArm && planned.offArmPercent !== null) {
     return offArmWeight(target.weight, planned.offArmPercent);

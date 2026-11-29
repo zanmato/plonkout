@@ -144,6 +144,22 @@ describe("Plan.vue", () => {
     ]);
   });
 
+  it("marks a one arm target and starts only that arm's sets", async () => {
+    const plan = peakBlock();
+    plan.sessions![0]!.exercises![0]!.targets![1]!.arm = "left";
+    backend.seed({ plans: [plan] });
+    await createWrapper();
+
+    const badges = byTestId("next-up").findAll('[data-testid="target-arm"]');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]!.text()).toBe("Left only");
+
+    await byTestId("start-session").trigger("click");
+    await flushPromises();
+    const sets = backend.workouts[0]!.exercises[0]!.sets;
+    expect(sets.map((set) => set.arm)).toEqual(["right", "left", "left", "left", "left"]);
+  });
+
   it("offers to continue a session in progress, without skipping it", async () => {
     const plan = peakBlock();
     plan.sessions![0]!.status = "in_progress";

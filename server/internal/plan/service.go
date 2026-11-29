@@ -441,7 +441,7 @@ func insertExercises(ctx context.Context, tx pgx.Tx, resolver *resolver, session
 			}
 			targetParams = append(targetParams, plandb.InsertTargetParams{
 				ID: targetID, PlannedExerciseID: id, Position: int32(j), SetType: t.SetType, Sets: t.Sets,
-				Reps: t.Reps, Weight: t.Weight, Time: t.Time, RpeMin: t.RPEMin, RpeMax: t.RPEMax, Notes: t.Notes,
+				Reps: t.Reps, Weight: t.Weight, Time: t.Time, RpeMin: t.RPEMin, RpeMax: t.RPEMax, Notes: t.Notes, Arm: t.Arm,
 			})
 		}
 	}
@@ -583,7 +583,7 @@ func loadSessions(ctx context.Context, q *plandb.Queries, rows []plandb.ListSess
 	for _, t := range targetRows {
 		targets[t.PlannedExerciseID] = append(targets[t.PlannedExerciseID], Target{
 			ID: t.ID, SetType: t.SetType, Sets: t.Sets, Reps: t.Reps, Weight: t.Weight, Time: t.Time,
-			RPEMin: t.RpeMin, RPEMax: t.RpeMax, Notes: t.Notes,
+			RPEMin: t.RpeMin, RPEMax: t.RpeMax, Notes: t.Notes, Arm: t.Arm,
 		})
 	}
 	exercises := map[uuid.UUID][]PlannedExercise{}

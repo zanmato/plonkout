@@ -2638,6 +2638,15 @@
       "Target": {
         "additionalProperties": false,
         "properties": {
+          "arm": {
+            "description": "One arm only, empty for the exercise's usual arms.",
+            "enum": [
+              "",
+              "left",
+              "right"
+            ],
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -2693,7 +2702,8 @@
           "time",
           "rpeMin",
           "rpeMax",
-          "notes"
+          "notes",
+          "arm"
         ],
         "type": "object"
       },
@@ -2736,6 +2746,15 @@
       "TargetInput": {
         "additionalProperties": false,
         "properties": {
+          "arm": {
+            "description": "Only this arm does these sets, e.g. left while the right arm heals. The weight is then for that arm, offArmPercent does not apply. Leave it out for the exercise's usual arms.",
+            "enum": [
+              "",
+              "left",
+              "right"
+            ],
+            "type": "string"
+          },
           "notes": {
             "maxLength": 500,
             "type": "string"
@@ -2776,7 +2795,7 @@
             "type": "string"
           },
           "weight": {
-            "description": "In the user's weight unit, for the dominant arm on single arm exercises.",
+            "description": "In the user's weight unit, for the dominant arm on single arm exercises unless arm is set.",
             "format": "double",
             "minimum": 0,
             "type": "number"
