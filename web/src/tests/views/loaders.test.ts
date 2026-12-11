@@ -34,7 +34,7 @@ describe("loading states", () => {
     await wrapper.vm.$nextTick();
     const loader = document.querySelector('[data-testid="dumbbell-loader"]');
     expect(loader?.getAttribute("role")).toBe("status");
-    expect(loader?.getAttribute("aria-label")).toBe(label);
+    expect(loader?.textContent?.trim()).toBe(label);
     expect(loader?.querySelector("svg")?.getAttribute("width")).toBe(size);
     expect(loader?.querySelectorAll("circle")).toHaveLength(43);
 

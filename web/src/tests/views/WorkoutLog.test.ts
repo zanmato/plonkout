@@ -57,7 +57,7 @@ describe("WorkoutLog.vue", () => {
       const loadingWrapper = createWrapper();
       const loader = loadingWrapper.find('[data-testid="dumbbell-loader"]');
       expect(loader.attributes("role")).toBe("status");
-      expect(loader.attributes("aria-label")).toBe("Loading...");
+      expect(loader.text()).toBe("Loading...");
       expect(loader.find("svg").attributes("width")).toBe("120");
     });
 

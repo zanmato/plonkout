@@ -1,7 +1,6 @@
 <template>
   <div
     role="status"
-    :aria-label="text"
     class="inline-flex"
     data-testid="dumbbell-loader"
   >

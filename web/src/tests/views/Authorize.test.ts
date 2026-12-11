@@ -49,7 +49,7 @@ describe("Authorize", () => {
 
   it("shows the loader while the request is read", async () => {
     const wrapper = mount(Authorize);
-    expect(wrapper.find('[data-testid="dumbbell-loader"]').attributes("aria-label")).toBe("Loading...");
+    expect(wrapper.find('[data-testid="dumbbell-loader"]').text()).toBe("Loading...");
     await flushPromises();
     expect(wrapper.find('[data-testid="dumbbell-loader"]').exists()).toBe(false);
   });
