@@ -5,7 +5,7 @@
       <template #left>
         <NeoButton
           variant="primary"
-          size="sm"
+          size="header"
           data-testid="back-button"
           @click="goBack"
         >
@@ -25,7 +25,7 @@
         <NeoButton
           v-if="!isNew"
           variant="overlay"
-          size="sm"
+          size="header"
           @click="showContextMenu = true"
         >
           <template #icon>
@@ -35,7 +35,8 @@
         <!-- Auto-save indicator -->
         <div
           v-if="saving"
-          class="flex items-center space-x-2 text-sm font-semibold text-black dark:text-white bg-nb-bg border-2 border-nb-border rounded-md px-3 py-1 shadow-brutal-sm"
+          class="h-10 shrink-0 flex items-center space-x-2 text-xs font-semibold text-black dark:text-white bg-nb-bg border-2 border-nb-border rounded-md px-3 shadow-brutal-sm"
+          data-testid="saving-indicator"
         >
           <div
             class="w-3 h-3 border-2 border-nb-text border-t-transparent rounded-full animate-spin"

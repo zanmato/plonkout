@@ -5,8 +5,8 @@
       <template #right>
         <NeoButton
           variant="primary"
-          size="sm"
-          class="rounded-full w-10 h-10 !px-0 !py-0"
+          size="header"
+          class="rounded-full"
           icon-only
           @click="addTemplate"
         >

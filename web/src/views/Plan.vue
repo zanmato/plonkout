@@ -5,8 +5,7 @@
         <!-- Assistants plan the training, this is how to connect one -->
         <NeoButton
           variant="secondary"
-          size="sm"
-          class="w-10 h-10 !px-0 !py-0"
+          size="header"
           :aria-label="t('assistant.title')"
           :title="t('assistant.title')"
           data-testid="connect-assistant-button"

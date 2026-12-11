@@ -5,8 +5,7 @@
       <template #left>
         <NeoButton
           variant="secondary"
-          size="sm"
-          class="w-10 h-10 !px-0 !py-0"
+          size="header"
           :aria-label="t('statistics.open')"
           data-testid="open-statistics"
           @click="router.push({ name: 'statistics' })"
@@ -19,8 +18,7 @@
       <template #right>
         <NeoButton
           variant="primary"
-          size="sm"
-          class="w-10 h-10 !px-0 !py-0"
+          size="header"
           :aria-label="t('workout.new')"
           data-testid="add-workout"
           @click="addWorkout"

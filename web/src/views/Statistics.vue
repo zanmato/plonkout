@@ -3,7 +3,7 @@
     <!-- Header -->
     <NeoHeader :title="t('statistics.title')">
       <template #left>
-        <NeoButton variant="primary" size="sm" data-testid="back-button" @click="router.push({ name: 'log' })">
+        <NeoButton variant="primary" size="header" data-testid="back-button" @click="router.push({ name: 'log' })">
           <template #icon>
             <span class="material-icons">arrow_back</span>
           </template>

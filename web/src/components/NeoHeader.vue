@@ -1,11 +1,14 @@
 <template>
   <!--
     Sticks to the top while the document scrolls under it. Its height is kept
-    in --header-height, for what sticks right below it.
+    in --header-height, for what sticks right below it. The bar is one height
+    in every view: its content is a fixed 44px below the safe area, buttons
+    in it use NeoButton's header size, and the title stays on one line.
   -->
   <header
     ref="header"
-    class="sticky top-0 z-30 dark:bg-header dark:text-white bg-white border-b-4 border-black flex gap-8 items-center justify-between p-2 safe-area-top-header min-h-16"
+    class="sticky top-0 z-30 dark:bg-header dark:text-white bg-white border-b-4 border-black flex gap-8 items-center justify-between p-2 safe-area-top-header box-content! h-11"
+    data-testid="app-header"
   >
     <!-- Left Section -->
     <div class="flex flex-1 gap-3 items-center justify-start">
@@ -13,7 +16,7 @@
     </div>
 
     <!-- Middle Section -->
-    <div class="flex-1 flex items-center justify-center">
+    <div class="neo-header-title flex-1 min-w-0 flex items-center justify-center">
       <slot name="middle">
         <h1>{{ title }}</h1>
       </slot>
@@ -44,3 +47,12 @@ onMounted(() => {
 });
 onUnmounted(() => observer?.disconnect());
 </script>
+
+<style scoped>
+.neo-header-title :slotted(h1),
+.neo-header-title h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

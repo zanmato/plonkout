@@ -27,7 +27,8 @@ export type ButtonVariant =
   | "success"
   | "danger"
   | "overlay";
-export type ButtonSize = "sm" | "md" | "lg";
+/** header: the one size for buttons in NeoHeader, 40px tall, square without text */
+export type ButtonSize = "sm" | "md" | "lg" | "header";
 
 const props = withDefaults(
   defineProps<{
@@ -65,10 +66,12 @@ const variantClasses = computed(() => {
 });
 
 const sizeClasses = computed(() => {
+  const hasText = !!slots.default && !props.iconOnly;
   const sizes: Record<ButtonSize, string> = {
     sm: "px-3 py-1.5 text-xs",
     md: "px-4 py-2 text-sm",
     lg: "px-6 py-3 text-base",
+    header: `h-10 min-w-10 shrink-0 py-0! text-xs ${hasText ? "px-3!" : "w-10 px-0!"}`,
   };
   return sizes[props.size] || sizes.md;
 });

@@ -2,7 +2,7 @@
   <div class="food flex-1 flex flex-col">
     <NeoHeader :title="t('food.title')">
       <template #right>
-        <NeoButton variant="primary" size="sm" data-testid="goal-button" @click="router.push({ name: 'food-goal' })">
+        <NeoButton variant="primary" size="header" data-testid="goal-button" @click="router.push({ name: 'food-goal' })">
           <template #icon><span class="material-icons text-base!">flag</span></template>
           {{ t("food.goalButton") }}
         </NeoButton>
