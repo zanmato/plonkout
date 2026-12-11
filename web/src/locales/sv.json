@@ -388,7 +388,8 @@
       "unplanned": "Inte i programmet",
       "best1RM": "Bästa uppsk. 1RM",
       "loadError": "Kunde inte ladda jämförelsen"
-    }
+    },
+    "openNext": "{session} i {plan}, öppna planen"
   },
   "oauth": {
     "title": "Anslut en app",

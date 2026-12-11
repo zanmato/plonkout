@@ -32,13 +32,22 @@
       </template>
     </NeoHeader>
 
-    <!-- The plan's next session, one tap from starting it -->
+    <!--
+      The plan's next session, one tap from starting it. The card itself opens
+      the Plan tab, Start keeps its own tap.
+    -->
     <div
       v-if="nextPlanned"
-      class="mx-4 mt-4 flex items-center justify-between gap-3 bg-white border-3 border-nb-border rounded-xl p-3 shadow-brutal-sm dark:bg-zinc-700 dark:text-white"
+      role="link"
+      tabindex="0"
+      class="mx-4 mt-4 flex items-center justify-between gap-3 bg-white border-3 border-nb-border rounded-xl p-3 shadow-brutal-sm cursor-pointer dark:bg-zinc-700 dark:text-white focus-visible:outline-2 focus-visible:outline-purple-500"
+      :aria-label="t('plan.openNext', { session: nextPlanned.session.label, plan: nextPlanned.planName })"
       data-testid="next-planned"
+      @click="router.push({ name: 'plan' })"
+      @keydown.enter.self="router.push({ name: 'plan' })"
+      @keydown.space.self.prevent="router.push({ name: 'plan' })"
     >
-      <div class="min-w-0">
+      <div class="min-w-0 flex-1">
         <div class="text-xs font-semibold text-black dark:text-white opacity-70">
           {{ t("plan.nextPlanned") }}
         </div>
@@ -53,7 +62,8 @@
         class="shrink-0"
         :disabled="starting !== null"
         data-testid="start-next-planned"
-        @click="start(nextPlanned.session.id)"
+        @click.stop="start(nextPlanned.session.id)"
+        @keydown.stop
       >
         <template #icon>
           <span class="material-icons text-base!">play_arrow</span>
@@ -64,6 +74,7 @@
             : t("plan.start")
         }}
       </NeoButton>
+      <span class="material-icons shrink-0 -ml-1 text-black dark:text-white opacity-60" aria-hidden="true">chevron_right</span>
     </div>
 
     <!-- Content -->
@@ -119,7 +130,7 @@
               @click="toggleMonth(item.monthYear)"
             >
               <span class="text-xs font-extrabold tracking-widest uppercase">{{ item.monthYear }}</span>
-              <span class="flex-1 h-[3px] rounded-sm bg-purple-500" />
+              <span class="flex-1 h-px bg-zinc-300 dark:bg-zinc-600" data-testid="month-rule" />
               <span class="text-xs font-semibold opacity-70">{{ t("workout.workoutCount", { count: item.count }) }}</span>
               <span
                 class="material-icons opacity-70 transition-transform duration-200"

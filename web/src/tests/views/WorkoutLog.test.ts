@@ -327,6 +327,17 @@ describe("WorkoutLog.vue", () => {
       const workout = backend.workouts[0]!;
       expect(workout.plannedSessionId).toBe(sessionId);
       expect(mockPush).toHaveBeenCalledWith({ name: "workout-edit", params: { id: workout.id } });
+      // Start does not also open the plan
+      expect(mockPush).not.toHaveBeenCalledWith({ name: "plan" });
+
+      // The card itself opens the Plan tab, by tap or keyboard
+      await card.trigger("click");
+      expect(mockPush).toHaveBeenLastCalledWith({ name: "plan" });
+      mockPush.mockClear();
+      expect(card.attributes("role")).toBe("link");
+      expect(card.attributes("tabindex")).toBe("0");
+      await card.trigger("keydown", { key: "Enter" });
+      expect(mockPush).toHaveBeenCalledWith({ name: "plan" });
     });
   });
 
@@ -464,6 +475,10 @@ describe("WorkoutLog.vue", () => {
       const december = wrapper.find('[data-testid="month-December 2026"]');
       expect(december.attributes("aria-expanded")).toBe("true");
       expect(december.text()).toContain("3 workouts");
+      // A thin muted rule, a grouping header rather than a highlight
+      expect(december.find('[data-testid="month-rule"]').classes()).toEqual(
+        expect.arrayContaining(["h-px", "bg-zinc-300", "dark:bg-zinc-600"]),
+      );
       await december.trigger("click");
       expect(december.attributes("aria-expanded")).toBe("false");
       expect(wrapper.findAll(".cursor-pointer").some((c) => c.text().includes("Arms 7"))).toBe(false);

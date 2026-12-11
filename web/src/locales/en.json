@@ -393,7 +393,8 @@
       "unplanned": "Not in the plan",
       "best1RM": "Best est. 1RM",
       "loadError": "Error loading the comparison"
-    }
+    },
+    "openNext": "{session} of {plan}, open the plan"
   },
   "oauth": {
     "title": "Connect an app",
