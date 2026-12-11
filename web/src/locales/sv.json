@@ -571,5 +571,51 @@
     "logAll": "Logga alla som uppvärmningsset",
     "count": "{n} uppvärmningsset | {n} uppvärmningsset",
     "range": "{low} till {high} {unit}"
+  },
+  "log": {
+    "thisWeek": "Den här veckan",
+    "lastMonths": "Senaste 4 månaderna",
+    "streak": "{count} veckor i rad | {count} vecka i rad | {count} veckor i rad",
+    "pills": "Senaste 12 veckorna, ifyllda när veckans mål nåddes",
+    "since": "{count} pass sedan {month} | {count} pass sedan {month} | {count} pass sedan {month}",
+    "mode": {
+      "sets": "Set",
+      "intensity": "Tung/lätt"
+    },
+    "weekday": {
+      "mon": "Mån",
+      "tue": "Tis",
+      "wed": "Ons",
+      "thu": "Tor",
+      "fri": "Fre",
+      "sat": "Lör",
+      "sun": "Sön"
+    },
+    "weekdayShort": {
+      "mon": "M",
+      "tue": "Ti",
+      "wed": "O",
+      "thu": "To",
+      "fri": "F",
+      "sat": "Lö",
+      "sun": "Sö"
+    },
+    "less": "Mindre",
+    "more": "Mer",
+    "intensityWord": {
+      "heavy": "tung",
+      "light": "lätt"
+    },
+    "planned": "Planerat",
+    "restDay": "Vilodag",
+    "sets": "{count} set | {count} set | {count} set",
+    "plannedNotLogged": "Planerat, inte loggat än",
+    "nothingLogged": "Inget loggat",
+    "aria": {
+      "done": "klar, {count} set | klar, {count} set | klar, {count} set",
+      "planned": "planerat",
+      "rest": "vilodag"
+    },
+    "record": "Nytt rekord"
   }
 }

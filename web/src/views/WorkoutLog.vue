@@ -6,7 +6,7 @@
         <NeoButton
           variant="secondary"
           size="sm"
-          class="rounded-full w-10 h-10 !px-0 !py-0"
+          class="w-10 h-10 !px-0 !py-0"
           :aria-label="t('statistics.open')"
           data-testid="open-statistics"
           @click="router.push({ name: 'statistics' })"
@@ -20,7 +20,7 @@
         <NeoButton
           variant="primary"
           size="sm"
-          class="rounded-full w-10 h-10 !px-0 !py-0"
+          class="w-10 h-10 !px-0 !py-0"
           :aria-label="t('workout.new')"
           data-testid="add-workout"
           @click="addWorkout"
@@ -73,7 +73,7 @@
       </div>
 
       <NeoPanel
-        v-else-if="flattenedItems.length === 0"
+        v-else-if="workouts.length === 0"
         class="text-center mx-4"
       >
         <div class="text-base font-bold text-black dark:text-white mb-2">
@@ -103,41 +103,31 @@
               scroller measures items both with and without collapsed margins,
               which left some cards touching.
             -->
-            <!-- Month header -->
-            <div v-if="item.type === 'header'">
-              <!-- Clickable month header -->
-              <div
-                class="flex justify-between items-center bg-nb-overlay p-4 border-3 border-nb-border rounded-xl shadow-brutal dark:bg-zinc-600 cursor-pointer transition-all duration-200 hover:shadow-none hover:translate-x-1 hover:translate-y-1 active:shadow-none active:translate-x-1 active:translate-y-1"
-                @click="toggleMonthExpansion(item.monthYear)"
-              >
-                <div class="flex items-center space-x-2">
-                  <div class="text-base font-bold text-black dark:text-white">
-                    {{ item.monthYear }}
-                  </div>
-                  <span
-                    class="material-icons text-black dark:text-white transition-transform duration-200"
-                    :class="{ 'rotate-180': isMonthExpanded(item.monthYear) }"
-                  >
-                    expand_more
-                  </span>
-                </div>
-                <div
-                  class="bg-purple-300 text-black px-3 py-1.5 border-2 border-nb-border rounded-md text-xs font-semibold shadow-brutal-sm"
-                >
-                  {{ t("workout.workoutCount", { count: item.count }) }}
-                </div>
-              </div>
+            <!-- The training graph -->
+            <TrainingCard
+              v-if="item.type === 'graph'"
+              :graph="graph!"
+              :next-planned="nextPlanned?.session.label ?? null"
+              @open="editWorkout"
+            />
 
-              <!-- Calendar Grid -->
-              <MonthCalendar
-                v-if="isMonthExpanded(item.monthYear)"
-                :month-year="item.monthYear"
-                :workouts="
-                  groupedWorkouts.find((g) => g.monthYear === item.monthYear)
-                    ?.workouts || []
-                "
-              />
-            </div>
+            <!-- Month header, a divider that folds the month -->
+            <button
+              v-else-if="item.type === 'header'"
+              type="button"
+              class="w-full flex items-center gap-2 pt-1 text-left text-black dark:text-white"
+              :aria-expanded="!isMonthCollapsed(item.monthYear)"
+              :data-testid="`month-${item.monthYear}`"
+              @click="toggleMonth(item.monthYear)"
+            >
+              <span class="text-xs font-extrabold tracking-widest uppercase">{{ item.monthYear }}</span>
+              <span class="flex-1 h-[3px] rounded-sm bg-purple-500" />
+              <span class="text-xs font-semibold opacity-70">{{ t("workout.workoutCount", { count: item.count }) }}</span>
+              <span
+                class="material-icons opacity-70 transition-transform duration-200"
+                :class="{ '-rotate-90': isMonthCollapsed(item.monthYear) }"
+              >expand_more</span>
+            </button>
 
             <!-- Workout item -->
             <div
@@ -172,15 +162,35 @@
                 {{ item.name }}
               </div>
               <div
-                class="text-sm dark:text-white text-black opacity-80 leading-relaxed"
+                v-for="(row, rowIndex) in exerciseRows(item)"
+                :key="rowIndex"
+                class="flex items-center gap-2 py-1 text-sm leading-5"
+                data-testid="exercise-row"
               >
-                <div
-                  v-for="(exerciseSummary, summaryIndex) in getWorkoutSummary(item)"
-                  :key="summaryIndex"
-                  class="leading-snug"
+                <span
+                  :class="['w-2 h-2 shrink-0 rounded-full border border-nb-border', intensityDot(row.intensity)]"
+                  :title="t(`exercise.intensity.${row.intensity || 'any'}`)"
+                  :aria-label="t(`exercise.intensity.${row.intensity || 'any'}`)"
+                />
+                <span class="flex-1 min-w-0 truncate opacity-80">{{ row.label }}</span>
+                <span
+                  v-if="row.top"
+                  :class="['inline-flex items-center gap-0.5 font-bold', row.record ? 'text-purple-700 dark:text-purple-300' : '']"
                 >
-                  {{ exerciseSummary }}
-                </div>
+                  {{ row.top }}
+                  <span
+                    v-if="row.record"
+                    class="material-icons text-sm! text-yellow-500"
+                    :aria-label="t('log.record')"
+                    data-testid="record-star"
+                  >star</span>
+                </span>
+              </div>
+              <div
+                v-if="exerciseRows(item).length === 0"
+                class="text-sm opacity-80"
+              >
+                {{ t("workout.summary.noExercises") }}
               </div>
             </div>
           </DynamicScrollerItem>
@@ -196,19 +206,27 @@ import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
 import { DynamicScroller, DynamicScrollerItem } from "vue3-virtual-scroller";
-import { getWorkout, getWorkoutSummaries, saveWorkout } from "@/api/data";
-import { getQueue } from "@/api/plans";
+import { getAllWorkoutSummaries, getWorkout, getWorkoutSummaries, saveWorkout } from "@/api/data";
+import { getPlans, getQueue } from "@/api/plans";
 import { usePlanSession } from "@/composables/usePlanSession";
 import { copyExercise } from "@/utils/copyExercise";
+import { parseDuration } from "@/utils/sets";
 import { useToast } from "@/composables/useToast";
 import { useUnits } from "@/composables/useUnits";
 import NeoButton from "@/components/NeoButton.vue";
 import NeoHeader from "@/components/NeoHeader.vue";
 import NeoPanel from "@/components/NeoPanel.vue";
-import MonthCalendar from "@/components/MonthCalendar.vue";
+import TrainingCard from "@/components/TrainingCard.vue";
+import {
+  buildTrainingGraph,
+  graphStart,
+  planSessionsPerWeek,
+  type TrainingGraph,
+} from "@/utils/trainingGraph";
 import type {
   DateLike,
   Id,
+  Intensity,
   QueueEntry,
   Workout,
   WorkoutSet,
@@ -230,14 +248,27 @@ interface HeaderItem {
 
 type WorkoutItem = WorkoutSummary & { type: "workout" };
 
-/** Rows of the virtual scroller, a month header or a workout */
-type LogItem = HeaderItem | WorkoutItem;
+interface GraphItem {
+  id: "graph";
+  type: "graph";
+}
+
+/** Rows of the virtual scroller: the graph, a month header or a workout */
+type LogItem = GraphItem | HeaderItem | WorkoutItem;
+
+/** One exercise of a workout card */
+interface ExerciseRow {
+  label: string;
+  intensity: Intensity | null;
+  top: string;
+  record: boolean;
+}
 
 const router = useRouter();
 const { t, d } = useI18n();
 const { showError } = useToast();
 const { start, starting } = usePlanSession();
-const { distanceUnit } = useUnits();
+const { distanceUnit, weightUnit } = useUnits();
 
 // Set page title
 useHead({
@@ -253,7 +284,8 @@ let nextCursor: string | undefined;
 let loadedFrom: Date | undefined;
 
 const PAGE_SIZE = 50;
-const expandedMonths = ref(new Set<string>());
+const collapsedMonths = ref(new Set<string>());
+const graph = shallowRef<TrainingGraph | null>(null);
 const nextPlanned = ref<QueueEntry | null>(null);
 
 /**
@@ -300,7 +332,7 @@ const groupedWorkouts = computed<MonthGroup[]>(() => {
  * Flatten grouped workouts for virtual scrolling
  */
 const flattenedItems = computed<LogItem[]>(() => {
-  const items: LogItem[] = [];
+  const items: LogItem[] = graph.value ? [{ id: "graph", type: "graph" }] : [];
 
   groupedWorkouts.value.forEach((group) => {
     // Add month header
@@ -311,7 +343,8 @@ const flattenedItems = computed<LogItem[]>(() => {
       count: group.workouts.length,
     });
 
-    // Add workouts
+    // Add workouts, unless the month is folded
+    if (collapsedMonths.value.has(group.monthYear)) return;
     group.workouts.forEach((workout) => {
       items.push({
         ...workout,
@@ -388,21 +421,16 @@ function onScrollerUpdate(_start: number, end: number) {
 }
 
 /**
- * Toggle month calendar expansion
+ * Fold a month's workouts away, or open them again
  */
-function toggleMonthExpansion(monthYear: string) {
-  if (expandedMonths.value.has(monthYear)) {
-    expandedMonths.value.delete(monthYear);
-  } else {
-    expandedMonths.value.add(monthYear);
-  }
+function toggleMonth(monthYear: string) {
+  const next = new Set(collapsedMonths.value);
+  if (!next.delete(monthYear)) next.add(monthYear);
+  collapsedMonths.value = next;
 }
 
-/**
- * Check if month is expanded
- */
-function isMonthExpanded(monthYear: string): boolean {
-  return expandedMonths.value.has(monthYear);
+function isMonthCollapsed(monthYear: string): boolean {
+  return collapsedMonths.value.has(monthYear);
 }
 
 /**
@@ -485,31 +513,69 @@ function formatWorkoutDate(date: DateLike): string {
 }
 
 /**
- * Get workout summary (exercises and sets)
- * @returns Array of exercise summary strings
+ * The rows of a workout card: working sets and name, and the top set
  */
-function getWorkoutSummary(workout: WorkoutSummary): string[] {
-  const summaries = workout.exercises
+function exerciseRows(workout: WorkoutSummary): ExerciseRow[] {
+  return workout.exercises
     // Exercises with no working set logged are left out
     .filter((exercise) => exercise.sets > 0)
-    .map((exercise) => {
-      // Cardio and holds read as time spent, and distance covered when logged
-      const timed = exercise.type === "cardio" || exercise.displayType === "time";
-      if (timed && exercise.totalSeconds > 0) {
-        const amount = [
-          formatSeconds(exercise.totalSeconds),
-          ...(exercise.totalDistance > 0
-            ? [`${Math.round(exercise.totalDistance * 100) / 100} ${distanceUnit.value}`]
-            : []),
-        ].join(", ");
-        return t("workout.summary.timed", { amount, exerciseName: exercise.name });
-      }
-      return t("workout.summary.singleExercise", {
-        totalSets: exercise.sets,
-        exerciseName: exercise.name,
-      });
-    });
-  return summaries.length > 0 ? summaries : [t("workout.summary.noExercises")];
+    .map((exercise) => ({
+      label: `${exercise.sets} × ${exercise.name}`,
+      intensity: exercise.intensity,
+      top: topSet(exercise),
+      record: exercise.topSets.some((top) => top.record),
+    }));
+}
+
+/**
+ * The best set of an exercise in brief: the heaviest weight and its reps,
+ * the longest hold, or for cardio the time and distance covered
+ */
+function topSet(exercise: WorkoutSummary["exercises"][number]): string {
+  if (exercise.type === "cardio") {
+    if (exercise.totalSeconds <= 0 && exercise.totalDistance <= 0) return "";
+    return [
+      ...(exercise.totalSeconds > 0 ? [formatSeconds(exercise.totalSeconds)] : []),
+      ...(exercise.totalDistance > 0 ? [`${Math.round(exercise.totalDistance * 100) / 100} ${distanceUnit.value}`] : []),
+    ].join(", ");
+  }
+  const tops = exercise.topSets;
+  if (tops.length === 0) return "";
+  if (exercise.displayType === "time") {
+    const longest = tops.reduce((a, b) => (seconds(b.time) > seconds(a.time) ? b : a));
+    const weight = longest.weight ? ` @ ${longest.weight} ${weightUnit.value}` : "";
+    return longest.time ? `${longest.time}${weight}` : "";
+  }
+  const best = tops.reduce((a, b) =>
+    (b.weight ?? 0) > (a.weight ?? 0) || ((b.weight ?? 0) === (a.weight ?? 0) && (b.reps ?? 0) > (a.reps ?? 0)) ? b : a,
+  );
+  if (best.weight && best.reps) return `${best.weight} ${weightUnit.value} × ${best.reps}`;
+  if (best.reps) return `${best.reps} ${t("exercise.reps")}`;
+  return best.weight ? `${best.weight} ${weightUnit.value}` : "";
+}
+
+/** Seconds in an m:ss time, 0 when it is not one */
+function seconds(time: string): number {
+  return parseDuration(time) ?? 0;
+}
+
+/**
+ * Load the last 4 months for the graph, and the plan's sessions a week as
+ * the weekly goal when a plan is active
+ */
+async function loadGraph() {
+  const today = new Date();
+  try {
+    const [recent, plans] = await Promise.all([
+      getAllWorkoutSummaries({ from: graphStart(today), records: false }),
+      getPlans("active").catch(() => []),
+    ]);
+    const next = nextPlanned.value?.session;
+    const plan = next ? plans.find((p) => p.id === next.planId) : plans[0];
+    graph.value = buildTrainingGraph(recent, today, planSessionsPerWeek(plan, next?.week));
+  } catch (error) {
+    console.error("Error loading the training graph:", error);
+  }
 }
 
 /**
@@ -574,8 +640,18 @@ async function loadNextPlanned() {
 
 onMounted(() => {
   loadWorkouts();
-  loadNextPlanned();
+  // The plan's next session says how many sessions a week the plan has
+  void loadNextPlanned().then(loadGraph);
 });
+
+/**
+ * Tailwind classes of an exercise's intensity dot
+ */
+function intensityDot(intensity: Intensity | null): string {
+  if (intensity === "heavy") return "bg-red-400";
+  if (intensity === "light") return "bg-sky-300";
+  return "bg-nb-overlay dark:bg-zinc-800";
+}
 </script>
 
 <style scoped>

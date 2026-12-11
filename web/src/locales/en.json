@@ -576,5 +576,51 @@
     "logAll": "Log all as warm up sets",
     "count": "{n} warm up | {n} warm ups",
     "range": "{low} to {high} {unit}"
+  },
+  "log": {
+    "thisWeek": "This week",
+    "lastMonths": "Last 4 months",
+    "streak": "{count} week streak | {count} week streak | {count} weeks in a row",
+    "pills": "Last 12 weeks, filled when the week's goal was met",
+    "since": "{count} workouts since {month} | {count} workout since {month} | {count} workouts since {month}",
+    "mode": {
+      "sets": "Sets",
+      "intensity": "Heavy/light"
+    },
+    "weekday": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "weekdayShort": {
+      "mon": "M",
+      "tue": "Tu",
+      "wed": "W",
+      "thu": "Th",
+      "fri": "F",
+      "sat": "Sa",
+      "sun": "Su"
+    },
+    "less": "Less",
+    "more": "More",
+    "intensityWord": {
+      "heavy": "heavy",
+      "light": "light"
+    },
+    "planned": "Planned",
+    "restDay": "Rest day",
+    "sets": "{count} sets | {count} set | {count} sets",
+    "plannedNotLogged": "Planned, not logged yet",
+    "nothingLogged": "Nothing logged",
+    "aria": {
+      "done": "done, {count} sets | done, {count} set | done, {count} sets",
+      "planned": "planned",
+      "rest": "rest day"
+    },
+    "record": "New record"
   }
 }

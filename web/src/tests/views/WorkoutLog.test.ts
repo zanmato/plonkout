@@ -143,35 +143,27 @@ describe("WorkoutLog.vue", () => {
 
     it("flattens items for virtual scrolling", () => {
       const vm = wrapper.vm;
-      expect(vm.flattenedItems).toHaveLength(4); // 1 header + 3 workouts
-      expect(vm.flattenedItems[0].type).toBe("header");
-      expect(vm.flattenedItems[1].type).toBe("workout");
-      expect(vm.flattenedItems[2].type).toBe("workout");
-      expect(vm.flattenedItems[3].type).toBe("workout");
+      // The graph, 1 header and 3 workouts
+      expect(vm.flattenedItems.map((item: { type: string }) => item.type)).toEqual([
+        "graph",
+        "header",
+        "workout",
+        "workout",
+        "workout",
+      ]);
     });
 
     it("calculates workout summaries correctly", () => {
       const vm = wrapper.vm;
-      const workout1 = vm.flattenedItems[1]; // Newest (cardio workout)
-      const workout2 = vm.flattenedItems[2]; // Middle (strength workout 2)
-      const workout3 = vm.flattenedItems[3]; // Oldest (strength workout 1)
+      const [cardio, strength, oldest] = vm.flattenedItems.slice(2);
+      const rows = (workout: unknown) =>
+        vm.exerciseRows(workout).map((row: { label: string; top: string }) => [row.label, row.top]);
 
-      // Test the actual behavior - workouts are sorted by date (newest first)
-      const summary1 = vm.getWorkoutSummary(workout1);
-      const summary2 = vm.getWorkoutSummary(workout2);
-      const summary3 = vm.getWorkoutSummary(workout3);
-
-      // Workout1 (newest): Cardio workout with Running
       // Running: 30m + 15m = 45m, 5 + 2 = 7 km
-      expect(summary1).toEqual(["45m, 7 km of Running"]);
-
-      // Workout2 (middle): 2 exercises (Hook Training + Side Pressure)
-      // Hook Training: 1 warmup + 1 regular = 1 regular set
-      // Side Pressure: 1 regular set
-      expect(summary2).toEqual(["1 sets of Hook Training", "1 sets of Side Pressure"]);
-
-      // Workout3 (oldest): 1 exercise (Wrist Curl), 2 regular sets
-      expect(summary3).toEqual(["2 sets of Wrist Curl"]);
+      expect(rows(cardio)).toEqual([["2 × Running", "45m, 7 km"]]);
+      // Hook Training: the warm up is left out
+      expect(rows(strength).map((row: string[]) => row[0])).toEqual(["1 × Hook Training", "1 × Side Pressure"]);
+      expect(rows(oldest).map((row: string[]) => row[0])).toEqual(["2 × Wrist Curl"]);
     });
   });
 
@@ -192,10 +184,12 @@ describe("WorkoutLog.vue", () => {
       });
       wrapper = createWrapper();
       await flushPromises();
-      expect(wrapper.vm.getWorkoutSummary(wrapper.vm.workouts[0])).toEqual([
-        "2m 15s of Rowing Machine",
-        "1m 35s of Plank",
-        "1 sets of Bench Press",
+      expect(
+        wrapper.vm.exerciseRows(wrapper.vm.workouts[0]).map((row: { label: string; top: string }) => [row.label, row.top]),
+      ).toEqual([
+        ["2 × Rowing Machine", "2m 15s"],
+        ["2 × Plank", "0:50"],
+        ["1 × Bench Press", "100 kg × 5"],
       ]);
     });
   });
@@ -336,6 +330,115 @@ describe("WorkoutLog.vue", () => {
     });
   });
 
+  describe("Training graph", () => {
+    beforeEach(() => {
+      // Friday Dec 11 2026, only the clock, so the fake server still runs
+      vi.useFakeTimers({ now: new Date(2026, 11, 11, 12), toFake: ["Date"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      document.body.innerHTML = "";
+    });
+
+    const lift = (day: Date, weight: number, intensity: "heavy" | "light" | null = "heavy") => ({
+      name: `Arms ${day.getDate()}`,
+      started: day,
+      exercises: [
+        { name: "Wrist Curl", intensity, sets: [{ weight, reps: 3 }, { weight: weight - 4, reps: 5 }] },
+        { name: "Plank", displayType: "time" as const, sets: [{ time: "0:40" }, { time: "0:55" }] },
+      ],
+    });
+
+    const seedWeeks = () =>
+      backend.seed({
+        plans: [
+          {
+            name: "Peak block",
+            sessions: [
+              { label: "W1 A", week: 1, exercises: [] },
+              { label: "W1 B", week: 1, exercises: [] },
+              { label: "W1 C", week: 1, exercises: [] },
+            ],
+          },
+        ],
+        workouts: [
+          // Monday of this week, and the three weeks before it three times a week
+          lift(new Date(2026, 11, 7, 17), 36),
+          ...[1, 2, 3].flatMap((w) =>
+            [0, 2, 4].map((d) => lift(new Date(2026, 11, 7 - 7 * w + d, 17), 30 + w, d === 2 ? "light" : "heavy")),
+          ),
+        ],
+      });
+
+    it("shows this week against the plan's sessions a week", async () => {
+      seedWeeks();
+      wrapper = mount(WorkoutLog, { attachTo: document.body });
+      await flushPromises();
+
+      expect(wrapper.vm.graph.goal).toBe(3);
+      const states = [0, 1, 2, 3, 4, 5, 6].map(
+        (d) => wrapper.find(`[data-testid="week-day-${d}"] [data-state]`).attributes("data-state"),
+      );
+      // Monday done, two sessions left from today on: Friday, then Saturday
+      expect(states).toEqual(["done", "rest", "rest", "rest", "planned", "planned", "rest"]);
+      expect(wrapper.find('[data-testid="week-day-4"]').attributes("aria-label")).toContain("Today");
+      expect(wrapper.find('[data-testid="streak"]').text()).toContain("3");
+      const shares = wrapper.findAll('[data-testid="pills"] span').map((pill) => Number(pill.attributes("data-share")));
+      expect(shares.slice(-4)).toEqual([1, 1, 1, 1 / 3]);
+
+      // The latest day trained is shown below, a planned day tells what is next
+      expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("Arms 7");
+      expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("4 sets · heavy");
+      await wrapper.find('[data-testid="week-day-4"]').trigger("click");
+      expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("W1 A");
+      expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("Planned, not logged yet");
+    });
+
+    it("opens a day's workout on a second tap in the 4 month graph", async () => {
+      seedWeeks();
+      wrapper = mount(WorkoutLog, { attachTo: document.body });
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="page-months"]').text()).toContain("10 workouts since Aug");
+      const day = wrapper.find('[data-testid="graph-day-2026-12-02"]');
+      await day.trigger("click");
+      expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("Arms 2");
+      expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("4 sets · light");
+      expect(mockPush).not.toHaveBeenCalled();
+      await day.trigger("click");
+      const id = backend.workouts.find((w) => w.name === "Arms 2")!.id;
+      expect(mockPush).toHaveBeenCalledWith({ name: "workout-edit", params: { id } });
+
+      // Heavy and light colors the days by intensity instead
+      expect(day.classes()).toContain("bg-purple-200"); // 4 sets is the lightest step
+      await wrapper.find('[data-testid="mode-intensity"]').trigger("click");
+      expect(day.classes()).toContain("bg-sky-300");
+      expect(wrapper.find('[data-testid="legend"]').text()).toContain("Heavy");
+    });
+
+    it("lists exercises with their intensity, top set and records, and folds a month", async () => {
+      seedWeeks();
+      wrapper = mount(WorkoutLog, { attachTo: document.body });
+      await flushPromises();
+
+      const card = wrapper.findAll(".cursor-pointer").find((c) => c.text().includes("Arms 7"))!;
+      const rows = card.findAll('[data-testid="exercise-row"]');
+      expect(rows.map((row) => row.text().replace(/\s+/g, " ").trim())).toEqual([
+        "2 × Wrist Curl36 kg × 3 star",
+        "2 × Plank0:55",
+      ]);
+      expect(rows[0]!.find('[data-testid="record-star"]').exists()).toBe(true);
+      expect(rows[0]!.find("span").classes()).toContain("bg-red-400");
+
+      const december = wrapper.find('[data-testid="month-December 2026"]');
+      expect(december.attributes("aria-expanded")).toBe("true");
+      expect(december.text()).toContain("3 workouts");
+      await december.trigger("click");
+      expect(december.attributes("aria-expanded")).toBe("false");
+      expect(wrapper.findAll(".cursor-pointer").some((c) => c.text().includes("Arms 7"))).toBe(false);
+    });
+  });
+
   describe("Paging", () => {
     /** Paths the app asked the API for during the test */
     let requested: string[];
@@ -378,7 +481,7 @@ describe("WorkoutLog.vue", () => {
         ["February 2026", 28],
       ]);
       expect(requested.some((path) => path === "/api/workouts" || path.startsWith("/api/workouts?"))).toBe(false);
-      expect(requested.filter((path) => path.startsWith("/api/workouts/summaries"))).toHaveLength(2);
+      expect(requested.filter((path) => path.startsWith("/api/workouts/summaries") && !path.includes("records=false"))).toHaveLength(2);
     });
 
     it("loads the next page as the end of the list comes into view", async () => {
