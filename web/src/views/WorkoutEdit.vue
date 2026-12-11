@@ -45,60 +45,49 @@
       </template>
     </NeoHeader>
 
-    <!-- Context Menu -->
-    <div
+    <!-- The workout's or template's actions, from the header's more button -->
+    <BottomSheet
       v-if="showContextMenu"
-      class="fixed inset-0 z-50 flex items-end justify-center"
-      style="background-color: rgba(1, 0, 0, 0.4)"
-      @click="showContextMenu = false"
+      :title="isTemplate ? t('workout.menuTemplate') : t('workout.menuWorkout')"
+      @close="showContextMenu = false"
     >
-      <NeoPanel class="w-full max-w-md safe-area-bottom" @click.stop>
-        <div class="space-y-3">
-          <NeoButton
-            v-if="!isTemplate"
-            variant="secondary"
-            full-width
-            @click="saveAsTemplate"
-          >
-            <template #icon>
-              <span class="material-icons">save_as</span>
-            </template>
-            {{ t("workout.saveAsTemplate") }}
-          </NeoButton>
-          <NeoButton
-            v-if="!isTemplate"
-            variant="primary"
-            full-width
-            @click="duplicateWorkout"
-          >
-            <template #icon>
-              <span class="material-icons">content_copy</span>
-            </template>
-            {{ t("workout.duplicate") }}
-          </NeoButton>
-          <DestructiveButton
-            :confirm-text="
-              isTemplate ? t('templates.delete') : t('workout.delete')
-            "
-            full-width
-            @confirm="deleteWorkoutConfirmed"
-          >
-            <template #icon>
-              <span class="material-icons">delete</span>
-            </template>
-            {{ isTemplate ? t("templates.delete") : t("workout.delete") }}
-          </DestructiveButton>
-        </div>
+      <div class="space-y-3" data-testid="workout-menu">
         <NeoButton
-          variant="overlay"
+          v-if="!isTemplate"
+          variant="secondary"
           full-width
-          class="mt-4"
-          @click="showContextMenu = false"
+          @click="saveAsTemplate"
         >
-          {{ t("common.cancel") }}
+          <template #icon>
+            <span class="material-icons">save_as</span>
+          </template>
+          {{ t("workout.saveAsTemplate") }}
         </NeoButton>
-      </NeoPanel>
-    </div>
+        <NeoButton
+          v-if="!isTemplate"
+          variant="primary"
+          full-width
+          @click="duplicateWorkout"
+        >
+          <template #icon>
+            <span class="material-icons">content_copy</span>
+          </template>
+          {{ t("workout.duplicate") }}
+        </NeoButton>
+        <DestructiveButton
+          :confirm-text="
+            isTemplate ? t('templates.delete') : t('workout.delete')
+          "
+          full-width
+          @confirm="deleteWorkoutConfirmed"
+        >
+          <template #icon>
+            <span class="material-icons">delete</span>
+          </template>
+          {{ isTemplate ? t("templates.delete") : t("workout.delete") }}
+        </DestructiveButton>
+      </div>
+    </BottomSheet>
 
     <!-- Content -->
     <div class="flex-1 overflow-auto hide-scrollbar">
@@ -574,6 +563,7 @@ import { ApiError } from "@/api";
 import ExerciseSelector from "@/components/ExerciseSelector.vue";
 import NeoButton from "@/components/NeoButton.vue";
 import NeoPanel from "@/components/NeoPanel.vue";
+import BottomSheet from "@/components/BottomSheet.vue";
 import NeoHeader from "@/components/NeoHeader.vue";
 import DestructiveButton from "@/components/DestructiveButton.vue";
 import StrengthSetEditor from "@/components/StrengthSetEditor.vue";

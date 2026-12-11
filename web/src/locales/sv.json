@@ -35,7 +35,9 @@
       "noExercises": "Inga övningar",
       "singleExercise": "{totalSets} set av {exerciseName}",
       "multipleExercises": "{totalSets} set av {exerciseCount} övningar"
-    }
+    },
+    "menuWorkout": "Pass",
+    "menuTemplate": "Mall"
   },
   "exercise": {
     "set": "Set",

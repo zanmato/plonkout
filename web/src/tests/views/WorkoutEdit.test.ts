@@ -212,6 +212,15 @@ describe("WorkoutEdit.vue", () => {
       expect(wrapper.find("h1").text()).toBe("Edit Workout");
     });
 
+    it("shows the workout's actions in a bottom sheet that the X closes", async () => {
+      await contextMenuButton("Duplicate Workout");
+      const sheet = wrapper.findComponent({ name: "BottomSheet" });
+      expect(sheet.props("title")).toBe("Workout");
+      expect(sheet.find('[data-testid="workout-menu"]').text()).not.toContain("Cancel");
+      await sheet.find('[data-testid="sheet-close"]').trigger("click");
+      expect(wrapper.findComponent({ name: "BottomSheet" }).exists()).toBe(false);
+    });
+
     it("can duplicate workout", async () => {
       const duplicateBtn = await contextMenuButton("Duplicate Workout");
       await duplicateBtn.trigger("click");

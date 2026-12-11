@@ -35,7 +35,9 @@
       "noExercises": "No exercises",
       "singleExercise": "{totalSets} set of {exerciseName} | {totalSets} sets of {exerciseName}",
       "multipleExercises": "{totalSets} set of {exerciseCount} exercises | {totalSets} sets of {exerciseCount} exercises"
-    }
+    },
+    "menuWorkout": "Workout",
+    "menuTemplate": "Template"
   },
   "exercise": {
     "set": "Set",

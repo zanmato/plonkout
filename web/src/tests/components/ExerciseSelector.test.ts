@@ -83,8 +83,9 @@ describe("ExerciseSelector.vue", () => {
       await flushPromises();
     });
 
-    it("renders the modal overlay and content", () => {
-      expect(wrapper.find(".fixed.inset-0").exists()).toBe(true);
+    it("renders as a bottom sheet with its title", () => {
+      expect(wrapper.findComponent({ name: "BottomSheet" }).exists()).toBe(true);
+      expect(wrapper.find('[role="dialog"]').attributes("aria-label")).toBe("Select Exercise");
       expect(wrapper.find("h3").text()).toBe("Select Exercise");
     });
 
@@ -95,15 +96,16 @@ describe("ExerciseSelector.vue", () => {
     });
 
     it("renders the new exercise button", () => {
-      const newButton = wrapper.find("button");
+      const newButton = wrapper.find('[data-testid="exercise-new"]');
       expect(newButton.text()).toBe("+ New");
     });
 
-    it("closes modal when clicking overlay", async () => {
-      const overlay = wrapper.find(".fixed.inset-0");
+    it("closes modal when clicking overlay or the close button", async () => {
+      const overlay = wrapper.find(".fixed.inset-x-0");
       await overlay.trigger("click");
-
-      expect(wrapper.emitted("close")).toBeTruthy();
+      expect(wrapper.emitted("close")).toHaveLength(1);
+      await wrapper.find('[data-testid="sheet-close"]').trigger("click");
+      expect(wrapper.emitted("close")).toHaveLength(2);
     });
 
     it("does not close modal when clicking content area", async () => {

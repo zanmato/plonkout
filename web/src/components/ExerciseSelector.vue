@@ -1,31 +1,9 @@
 <template>
-  <div
-    class="fixed inset-0 z-50 flex items-end justify-center"
-    style="background-color: rgba(0, 0, 0, 0.4)"
-    @click="$emit('close')"
-  >
-    <NeoPanel
-      class="w-full max-w-md h-[60vh] min-h-[80vh] flex flex-col safe-area-bottom"
-      data-testid="exercise-selector-content"
-      @click.stop
-    >
-      <!-- Header -->
-      <div class="p-4 border-b-2 border-nb-border">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xl font-semibold text-black dark:text-white mb-2">
-            {{ t("exercise.selector.title") }}
-          </h3>
-          <NeoButton
-            variant="primary"
-            size="sm"
-            @click="showNewExerciseForm = true"
-          >
-            {{ t("exercise.selector.new") }}
-          </NeoButton>
-        </div>
-
-        <!-- Search -->
-        <div class="floating-label-container mt-4">
+  <!-- The list scrolls under the search, which stays put in the header -->
+  <BottomSheet :title="t('exercise.selector.title')" fill @close="$emit('close')">
+    <template #header>
+      <div class="flex items-center gap-3 p-4 border-b-2 border-nb-border">
+        <div class="floating-label-container flex-1 min-w-0">
           <input
             id="exercise-search"
             v-model="searchQuery"
@@ -41,81 +19,83 @@
             {{ t("exercise.selector.search") }}
           </label>
         </div>
+        <NeoButton
+          variant="primary"
+          size="sm"
+          class="shrink-0"
+          data-testid="exercise-new"
+          @click="showNewExerciseForm = true"
+        >
+          {{ t("exercise.selector.new") }}
+        </NeoButton>
+      </div>
+    </template>
+
+    <div data-testid="exercise-selector-content">
+      <div
+        v-if="loading"
+        class="text-center py-8 text-black dark:text-white opacity-70"
+      >
+        {{ t("exercise.selector.loading") }}
       </div>
 
-      <!-- Exercise List -->
-      <div class="flex-1 overflow-auto p-4">
-        <div
-          v-if="loading"
-          class="text-center py-8 text-black dark:text-white opacity-70"
-        >
-          {{ t("exercise.selector.loading") }}
-        </div>
+      <div
+        v-else-if="filteredExercises.length === 0"
+        class="text-center py-8 text-black dark:text-white opacity-70"
+      >
+        {{ t("exercise.selector.noResults") }}
+      </div>
 
+      <div v-else class="space-y-4">
         <div
-          v-else-if="filteredExercises.length === 0"
-          class="text-center py-8 text-black dark:text-white opacity-70"
+          v-for="group in groupedExercises"
+          :key="group.muscleGroup"
+          class="space-y-2"
         >
-          {{ t("exercise.selector.noResults") }}
-        </div>
-
-        <div v-else class="space-y-4">
-          <div
-            v-for="group in groupedExercises"
-            :key="group.muscleGroup"
-            class="space-y-2"
+          <h4
+            class="text-sm font-bold text-black dark:text-white opacity-70 uppercase tracking-wider px-1"
           >
-            <h4
-              class="text-sm font-bold text-black dark:text-white opacity-70 uppercase tracking-wider px-1"
+            {{
+              group.muscleGroup === "Recent"
+                ? t("exercise.selector.recentExercises")
+                : t(
+                    `exercise.muscleGroups.${group.muscleGroup.toLowerCase()}`,
+                  ) || group.muscleGroup
+            }}
+          </h4>
+          <div class="space-y-2">
+            <button
+              v-for="exercise in group.exercises"
+              :key="exercise.id"
+              class="w-full text-left p-3 bg-nb-overlay border-2 border-nb-border rounded-lg shadow-brutal-sm hover:shadow-none hover:translate-x-1 hover:translate-y-1 transition-all duration-200"
+              @click="selectExercise(exercise)"
             >
-              {{
-                group.muscleGroup === "Recent"
-                  ? t("exercise.selector.recentExercises")
-                  : t(
-                      `exercise.muscleGroups.${group.muscleGroup.toLowerCase()}`,
-                    ) || group.muscleGroup
-              }}
-            </h4>
-            <div class="space-y-2">
-              <button
-                v-for="exercise in group.exercises"
-                :key="exercise.id"
-                class="w-full text-left p-3 bg-nb-overlay border-2 border-nb-border rounded-lg shadow-brutal-sm hover:shadow-none hover:translate-x-1 hover:translate-y-1 transition-all duration-200"
-                @click="selectExercise(exercise)"
+              <div class="font-bold text-white dark:text-black">
+                {{ exercise.name }}
+              </div>
+              <div
+                class="text-sm text-white dark:text-black opacity-70 flex items-center justify-between"
               >
-                <div class="font-bold text-white dark:text-black">
-                  {{ exercise.name }}
-                </div>
-                <div
-                  class="text-sm text-white dark:text-black opacity-70 flex items-center justify-between"
+                <span class="text-xs">
+                  {{
+                    exercise.singleArm
+                      ? t("exercise.selector.singleArm")
+                      : t("exercise.selector.bothArms")
+                  }}
+                </span>
+                <span
+                  v-if="exercise.type"
+                  class="text-xs px-2 py-1 bg-nb-border rounded text-black dark:text-white"
                 >
-                  <span class="text-xs">
-                    {{
-                      exercise.singleArm
-                        ? t("exercise.selector.singleArm")
-                        : t("exercise.selector.bothArms")
-                    }}
-                  </span>
-                  <span
-                    v-if="exercise.type"
-                    class="text-xs px-2 py-1 bg-nb-border rounded text-black dark:text-white"
-                  >
-                    {{ t(`exercise.types.${exercise.type}`) }}
-                  </span>
-                </div>
-              </button>
-            </div>
+                  {{ t(`exercise.types.${exercise.type}`) }}
+                </span>
+              </div>
+            </button>
           </div>
         </div>
       </div>
-
-      <!-- Cancel Button -->
-      <div class="p-4 border-t-2 border-nb-border">
-        <NeoButton variant="overlay" full-width @click="$emit('close')">
-          {{ t("common.cancel") }}
-        </NeoButton>
-      </div>
-    </NeoPanel>
+    </div>
+  </BottomSheet>
 
     <!-- New Exercise Form -->
     <div
@@ -227,7 +207,6 @@
         </div>
       </NeoPanel>
     </div>
-  </div>
 </template>
 
 <script setup lang="ts">
@@ -237,6 +216,7 @@ import { getExercises, saveExercise, getMostRecentWorkoutByName } from "@/api/da
 import { useToast } from "@/composables/useToast";
 import NeoButton from "@/components/NeoButton.vue";
 import NeoPanel from "@/components/NeoPanel.vue";
+import BottomSheet from "@/components/BottomSheet.vue";
 import VoltSelect from "@/volt/Select.vue";
 import type {
   DisplayType,
