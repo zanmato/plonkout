@@ -119,6 +119,12 @@ describe("Plan.vue", () => {
     expect(comingUp).toHaveLength(2);
     expect(comingUp[0]!.text()).toContain("W3 B");
     expect(comingUp[1]!.text()).toContain("W4 A");
+
+    // Heavy or light sits in the line under the name, with the week and day
+    const sub = byTestId("next-up").find('[data-testid="session-sub"]');
+    expect(sub.findAll("span").map((span) => span.text())).toEqual(["Heavy", "Week 3 · Day A"]);
+    expect(byTestId("next-up").find("h3").text()).toBe("W3 A");
+    expect(comingUp[0]!.find('[data-testid="session-sub"]').text()).toContain("Light");
   });
 
   it("starts the next session and opens its workout", async () => {

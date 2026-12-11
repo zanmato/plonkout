@@ -81,10 +81,15 @@
               {{ t("plan.inProgress") }}
             </span>
           </div>
-          <div class="flex items-center gap-2 flex-wrap mt-3">
-            <h3 class="text-2xl font-bold text-black dark:text-white">
-              {{ nextUp.label }}
-            </h3>
+          <h3 class="mt-3 text-2xl font-bold text-black dark:text-white break-words">
+            {{ nextUp.label }}
+          </h3>
+          <!-- Intensity sits with the week and day, so a long name cannot push it around -->
+          <div
+            v-if="nextUp.intensity || sessionMeta(nextUp)"
+            class="mt-1 flex items-center gap-2 flex-wrap text-sm text-black dark:text-white"
+            data-testid="session-sub"
+          >
             <span
               v-if="nextUp.intensity"
               :class="[
@@ -94,12 +99,7 @@
             >
               {{ t(`exercise.intensity.${nextUp.intensity}`) }}
             </span>
-          </div>
-          <div
-            v-if="sessionMeta(nextUp)"
-            class="text-sm text-black dark:text-white opacity-70"
-          >
-            {{ sessionMeta(nextUp) }}
+            <span v-if="sessionMeta(nextUp)" class="opacity-70">{{ sessionMeta(nextUp) }}</span>
           </div>
           <p
             v-if="nextUp.notes"
@@ -150,10 +150,10 @@
               @click="toggle(session.id)"
             >
               <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="font-bold text-black dark:text-white">
-                    {{ session.label }}
-                  </span>
+                <div class="font-bold text-black dark:text-white break-words">
+                  {{ session.label }}
+                </div>
+                <div class="mt-0.5 flex items-center gap-2 flex-wrap text-xs text-black dark:text-white" data-testid="session-sub">
                   <span
                     v-if="session.intensity"
                     :class="[
@@ -163,9 +163,7 @@
                   >
                     {{ t(`exercise.intensity.${session.intensity}`) }}
                   </span>
-                </div>
-                <div class="text-xs text-black dark:text-white opacity-70">
-                  {{
+                  <span class="opacity-70">{{
                     [
                       sessionMeta(session),
                       t(
@@ -176,7 +174,7 @@
                     ]
                       .filter(Boolean)
                       .join(" · ")
-                  }}
+                  }}</span>
                 </div>
               </div>
               <span
