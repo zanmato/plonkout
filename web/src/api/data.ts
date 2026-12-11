@@ -14,6 +14,7 @@ import type {
   Records,
   Workout,
   WorkoutExercise,
+  SetType,
   WorkoutSet,
   WorkoutSummary,
   WorkoutTemplate,
@@ -25,9 +26,11 @@ function iso(date: Date | string): string {
   return new Date(date).toISOString();
 }
 
+const SET_TYPES: readonly SetType[] = ["regular", "warmup", "failure", "drop"];
+
 function cleanSet(set: WorkoutSet): WorkoutSet {
   return {
-    type: set.type === "warmup" ? "warmup" : "regular",
+    type: SET_TYPES.includes(set.type) ? set.type : "regular",
     weight: numberOrNull(set.weight),
     distance: numberOrNull(set.distance),
     reps: set.reps === null || set.reps === undefined || Number.isNaN(Number(set.reps)) ? null : Math.round(Number(set.reps)),
@@ -36,7 +39,14 @@ function cleanSet(set: WorkoutSet): WorkoutSet {
     arm: set.arm ?? "",
     notes: set.notes ?? "",
     ...(set.targetId ? { targetId: set.targetId, targetSeq: set.targetSeq } : {}),
+    ...(set.done ? { done: true } : {}),
   };
+}
+
+/** A template is a plan for later, nothing in it was done yet. */
+function cleanTemplateExercise(exercise: WorkoutExercise): WorkoutExercise {
+  const clean = cleanExercise(exercise);
+  return { ...clean, sets: clean.sets.map(({ done: _done, ...set }) => set) };
 }
 
 function numberOrNull(value: unknown): number | null {
@@ -255,7 +265,7 @@ export async function saveWorkoutTemplate(template: WorkoutTemplate): Promise<Wo
   const body = {
     name: template.name ?? "",
     notes: template.notes ?? "",
-    exercises: template.exercises.map(cleanExercise),
+    exercises: template.exercises.map(cleanTemplateExercise),
   };
   if (template.id) {
     return fromTemplate(await unwrap(sdk.updateTemplate({ path: { id: template.id }, body })));

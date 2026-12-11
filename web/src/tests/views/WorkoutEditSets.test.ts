@@ -1,0 +1,170 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import WorkoutEdit from "@/views/WorkoutEdit.vue";
+import { backend } from "../mocks/backend";
+import { useRestTimer } from "@/composables/useRestTimer";
+
+// The editor reads its mode from the route, so tests switch it
+const route = vi.hoisted(() => ({ name: "workout-edit" }));
+
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useRoute: () => ({ params: {}, query: {}, path: "/", name: route.name }),
+}));
+
+describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
+  let wrapper: VueWrapper<any>;
+
+  beforeEach(() => {
+    route.name = "workout-edit";
+  });
+
+  afterEach(() => {
+    wrapper?.unmount();
+    document.body.innerHTML = "";
+  });
+
+  const seed = () =>
+    backend.seed({
+      settings: { weightUnit: "kg", restSeconds: 90 },
+      exercises: [{ name: "Wrist Curl" }],
+      workouts: [
+        {
+          name: "Arms",
+          started: new Date("2026-12-11T17:00:00Z"),
+          exercises: [
+            {
+              name: "Wrist Curl",
+              sets: [
+                { weight: 34, reps: 3 },
+                { weight: 34, reps: 3 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+  const open = async () => {
+    const id = seed().workouts[0]!.id;
+    wrapper = mount(WorkoutEdit, { props: { id }, attachTo: document.body, global: { stubs: { ExerciseSelector: true } } });
+    await flushPromises();
+    return id;
+  };
+
+  const sets = () => wrapper.vm.workout.exercises[0].sets;
+  const badges = () => wrapper.findAll('[data-testid="set-badge"]').map((b) => b.text());
+
+  it("ticks a set off, starts rest and saves done", async () => {
+    const id = await open();
+    const rest = useRestTimer();
+
+    await wrapper.findAll('[data-testid="set-done"]')[0]!.trigger("click");
+    expect(sets()[0].done).toBe(true);
+    expect(rest.active.value).toBe(true);
+    expect(rest.state.exercise).toBe("Wrist Curl");
+    expect(rest.state.total).toBe(90);
+    expect(rest.state.next).toBe("Set 2");
+
+    await wrapper.vm.saveWorkout();
+    expect(backend.workouts.find((w) => w.id === id)!.exercises[0]!.sets.map((s) => s.done ?? false)).toEqual([true, false]);
+
+    // Tapping again undoes it
+    await wrapper.findAll('[data-testid="set-done"]')[0]!.trigger("click");
+    expect(sets()[0].done).toBe(false);
+  });
+
+  it("does not start rest when auto start is off", async () => {
+    backend.seed({ settings: { restAutoStart: false } });
+    await open();
+    await wrapper.findAll('[data-testid="set-done"]')[1]!.trigger("click");
+    expect(sets()[1].done).toBe(true);
+    expect(useRestTimer().active.value).toBe(false);
+  });
+
+  it("picks a set type from the list a long press opens", async () => {
+    vi.useFakeTimers();
+    try {
+      await open();
+      const badge = wrapper.findAll('[data-testid="set-badge"]')[1]!;
+      await badge.trigger("pointerdown");
+      vi.advanceTimersByTime(450);
+      await badge.trigger("pointerup");
+      await flushPromises();
+      const sheet = document.querySelector('[data-testid="set-type-sheet"]');
+      expect(sheet?.textContent).toContain("To failure");
+      (document.querySelector('[data-testid="set-type-failure"]') as HTMLElement).click();
+      await flushPromises();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(sets()[1].type).toBe("failure");
+    expect(sets()[1].rpe).toBe(10);
+    expect(document.querySelector('[data-testid="set-type-sheet"]')).toBeNull();
+    expect(badges()).toEqual(["1", "F"]);
+
+    // A drop set after it, and volume counts every set but warm ups
+    wrapper.vm.workout.exercises[0].sets.push({ ...sets()[1], type: "drop", weight: 20, reps: 8, rpe: null });
+    wrapper.vm.workout.exercises[0].sets.unshift({ ...sets()[0], type: "warmup", weight: 10, reps: 10 });
+    await flushPromises();
+    expect(badges()).toEqual(["W1", "1", "F", "D"]);
+    expect(wrapper.text()).toContain(`${34 * 3 * 2 + 20 * 8} kg`);
+  });
+
+  it("logs a warm up ramp before the working sets and folds it", async () => {
+    await open();
+    await wrapper.find('[data-testid="warmup-chip-0"]').trigger("click");
+    await flushPromises();
+    const sheet = document.querySelector('[data-testid="warmup-sheet"]')!;
+    expect(sheet.textContent).toContain("Steps up to the first working set");
+    expect(document.body.textContent).toContain("Warm up to 34 kg");
+    // Four steps by default, rounded to whole kilos for a light lift
+    const steps = () => [...document.querySelectorAll('[data-testid="warmup-step"]')].map((li) => li.textContent!.replace(/\s+/g, " "));
+    expect(steps()).toHaveLength(4);
+    expect(steps()[0]).toContain("40%14 kg × 8");
+
+    (document.querySelector('[data-testid="warmup-tick-1"]') as HTMLElement).click();
+    await flushPromises();
+    expect(sets().map((s: any) => [s.type, s.weight, s.reps])).toEqual([
+      ["warmup", 20, 5],
+      ["regular", 34, 3],
+      ["regular", 34, 3],
+    ]);
+    // Ticking a lighter step puts it first, ticking again takes it out
+    (document.querySelector('[data-testid="warmup-tick-0"]') as HTMLElement).click();
+    await flushPromises();
+    expect(sets().slice(0, 2).map((s: any) => s.weight)).toEqual([14, 20]);
+    (document.querySelector('[data-testid="warmup-tick-0"]') as HTMLElement).click();
+    await flushPromises();
+    expect(sets()[0].weight).toBe(20);
+
+    // Five steps, then log the rest of them
+    (document.querySelector('[data-testid="warmup-count-5"]') as HTMLElement).click();
+    await flushPromises();
+    (document.querySelector('[data-testid="warmup-log-all"]') as HTMLElement).click();
+    await flushPromises();
+    expect(document.querySelector('[data-testid="warmup-sheet"]')).toBeNull();
+    const warmups = sets().filter((s: any) => s.type === "warmup");
+    expect(warmups.map((s: any) => s.weight)).toEqual([12, 17, 20, 22, 27, 31]);
+    expect(warmups.every((s: any) => s.done)).toBe(true);
+
+    // The done warm ups fold into one row that opens
+    const summary = wrapper.find('[data-testid="warmup-summary-0"]');
+    expect(summary.text()).toContain("6 warm ups");
+    expect(summary.text()).toContain("12 to 31 kg");
+    expect(badges()).toEqual(["1", "2"]);
+    await summary.trigger("click");
+    expect(badges()).toEqual(["W1", "W2", "W3", "W4", "W5", "W6", "1", "2"]);
+  });
+
+  it("has no ticking off, rest or warm ups in a template", async () => {
+    route.name = "template-edit";
+    const id = backend.seed({
+      templates: [{ name: "Arms", exercises: [{ name: "Wrist Curl", sets: [{ weight: 34, reps: 3 }] }] }],
+    }).templates[0]!.id;
+    wrapper = mount(WorkoutEdit, { props: { id }, global: { stubs: { ExerciseSelector: true } } });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="set-done"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="warmup-chip-0"]').exists()).toBe(false);
+  });
+});

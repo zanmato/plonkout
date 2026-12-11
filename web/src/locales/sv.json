@@ -513,5 +513,63 @@
       "button": "Lägg till",
       "done": "Tillagt"
     }
+  },
+  "set": {
+    "done": "Klar",
+    "markDone": "Markera setet som klart och starta vila",
+    "markNotDone": "Markera setet som inte klart",
+    "fillAsPlanned": "Fyll i enligt plan och starta vila"
+  },
+  "setType": {
+    "title": "Set {set} är ett",
+    "badge": "Set {set}. Tryck för att växla uppvärmning, håll inne för settyper",
+    "tapHint": "Ett snabbt tryck på märket växlar fortfarande mellan arbetsset och uppvärmning. Håll inne för den här listan.",
+    "regular": {
+      "name": "Arbetsset",
+      "hint": "Räknas för rekord och planens mål"
+    },
+    "warmup": {
+      "name": "Uppvärmning",
+      "hint": "Räknas inte i rekord, volym och % av max"
+    },
+    "failure": {
+      "name": "Till failure",
+      "hint": "Sista repetitionen gick inte. Räknas som RPE 10"
+    },
+    "drop": {
+      "name": "Dropset",
+      "hint": "Direkt efter setet innan, med lägre vikt"
+    }
+  },
+  "rest": {
+    "title": "Vila",
+    "open": "Öppna vilotimern",
+    "skip": "Hoppa över",
+    "of": "av {total}",
+    "next": "Nästa:",
+    "nextSet": "Set {set}",
+    "forExercise": "Vila för {exercise}",
+    "presetHint": "Sparas för den här övningen. Andra vilar så länge som standardtiden i Inställningar.",
+    "autoStart": "Starta när jag bockar av ett set",
+    "notify": "Vibrera och avisera när vilan är slut",
+    "over": "Vilan är slut",
+    "overBody": "Dags för nästa set {exercise}",
+    "settingsTitle": "Vilotimer",
+    "settingsDescription": "Hur länge du vilar mellan seten, om inte övningen har en egen tid."
+  },
+  "hold": {
+    "start": "Starta hållning",
+    "stop": "Stoppa hållning"
+  },
+  "warmup": {
+    "chip": "Uppvärmning",
+    "title": "Värm upp till {weight} {unit}",
+    "hint": "Steg upp till första arbetssetet. Bocka av ett steg för att logga det som ett uppvärmningsset.",
+    "steps": "Steg",
+    "log": "Logga uppvärmningsset",
+    "remove": "Ta bort uppvärmningsset",
+    "logAll": "Logga alla som uppvärmningsset",
+    "count": "{n} uppvärmningsset | {n} uppvärmningsset",
+    "range": "{low} till {high} {unit}"
   }
 }

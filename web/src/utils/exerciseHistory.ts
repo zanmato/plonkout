@@ -53,10 +53,11 @@ export function isArmCompatible(
 }
 
 /**
- * Whether a set counts as a working (non warmup) set
+ * Whether a set counts as a working set. Every set but a warm up does, sets
+ * to failure and drop sets included.
  */
 export function isWorkingSet(set: Pick<WorkoutSet, "type">): boolean {
-  return !set.type || set.type === "regular";
+  return set.type !== "warmup";
 }
 
 /**

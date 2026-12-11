@@ -4,11 +4,11 @@
     :data-exercise-index="exerciseIndex"
     :data-set-index="setIndex"
   >
-    <!-- What the plan asks of this set -->
+    <!-- What the plan asks of this set, and ticking it off -->
     <div
-      v-if="target"
+      v-if="target || trackDone"
       class="flex items-center justify-between gap-2 mb-2"
-      data-testid="set-target"
+      :data-testid="target ? 'set-target' : undefined"
     >
       <div
         class="text-xs font-semibold text-purple-700 dark:text-purple-300 min-w-0"
@@ -16,28 +16,38 @@
         {{ targetLabel }}
       </div>
       <button
-        v-if="canFillTarget"
+        v-if="trackDone"
         type="button"
-        class="shrink-0 inline-flex items-center gap-1 bg-purple-300 text-black border-2 border-nb-border rounded-md px-2 py-0.5 text-xs font-bold shadow-brutal-sm transition-all duration-200 hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 active:shadow-none active:translate-x-0.5 active:translate-y-0.5"
-        :title="t('plan.asPlanned')"
-        data-testid="as-planned"
-        @click="fillTarget"
+        :class="[
+          'shrink-0 inline-flex items-center gap-1 border-2 border-nb-border rounded-md px-2 py-0.5 text-xs font-bold shadow-brutal-sm transition-all duration-200 hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 active:shadow-none active:translate-x-0.5 active:translate-y-0.5',
+          set.done ? 'bg-green-500 text-white' : 'bg-purple-300 text-black',
+        ]"
+        :aria-label="set.done ? t('set.markNotDone') : target ? t('set.fillAsPlanned') : t('set.markDone')"
+        :aria-pressed="Boolean(set.done)"
+        :data-testid="target && !set.done ? 'as-planned' : 'set-done'"
+        @click="tickOff"
       >
         <span class="material-icons text-sm!">check</span>
-        {{ t("plan.asPlanned") }}
+        {{ target && !set.done ? t("plan.asPlanned") : t("set.done") }}
       </button>
     </div>
 
     <div class="flex items-center justify-between mb-3">
-      <!-- Set Number -->
+      <!-- Set Number: a tap flips warm up, holding it picks any set type -->
       <button
+        type="button"
         :class="[
-          'w-9 h-9 min-w-9 min-h-9 flex-shrink-0 border-2 border-nb-border rounded-full flex items-center justify-center text-sm font-bold shadow-brutal-sm',
-          set.type === 'warmup'
-            ? 'bg-orange-500 text-white'
-            : 'bg-purple-400 text-black',
+          'w-9 h-9 min-w-9 min-h-9 flex-shrink-0 border-2 border-nb-border rounded-full flex items-center justify-center text-sm font-bold shadow-brutal-sm select-none touch-manipulation',
+          SET_TYPE_CLASS[set.type] ?? SET_TYPE_CLASS.regular,
         ]"
-        @click="$emit('toggleSetType')"
+        :aria-label="t('setType.badge', { set: setNumber })"
+        data-testid="set-badge"
+        @pointerdown="pressStart"
+        @pointerup="pressEnd"
+        @pointerleave="pressCancel"
+        @pointercancel="pressCancel"
+        @contextmenu.prevent
+        @click="badgeClick"
       >
         {{ setNumber }}
       </button>
@@ -89,14 +99,45 @@
                 )
               "
             />
-            <input
-              v-else
-              :value="set.time"
-              type="text"
-              tabindex="0"
-              class="text-base font-bold text-black bg-transparent border-none text-center w-16 focus:outline-none dark:text-white"
-              :placeholder="target?.time || '0:00'"
-              @input="$emit('update:time', ($event.target as HTMLInputElement).value)"
+            <template v-else>
+              <!-- Hold stopwatch, typing a time still works -->
+              <button
+                v-if="trackDone"
+                type="button"
+                :class="[
+                  'w-7 h-7 shrink-0 border-2 border-nb-border rounded-full flex items-center justify-center',
+                  holdStartedAt !== null ? 'bg-purple-500 text-white' : 'bg-nb-overlay text-black',
+                ]"
+                :aria-label="holdStartedAt !== null ? t('hold.stop') : t('hold.start')"
+                data-testid="hold-toggle"
+                @click="toggleHold"
+              >
+                <span class="material-icons text-base!">{{ holdStartedAt !== null ? "stop" : "play_arrow" }}</span>
+              </button>
+              <span
+                v-if="holdStartedAt !== null"
+                class="text-base font-bold text-black text-center w-16 tabular-nums dark:text-white"
+                data-testid="hold-elapsed"
+              >{{ formatDuration(holdElapsed) }}</span>
+              <input
+                v-else
+                :value="set.time"
+                type="text"
+                tabindex="0"
+                class="text-base font-bold text-black bg-transparent border-none text-center w-16 focus:outline-none dark:text-white"
+                :placeholder="target?.time || '0:00'"
+                @input="$emit('update:time', ($event.target as HTMLInputElement).value)"
+              />
+            </template>
+          </div>
+          <div
+            v-if="holdStartedAt !== null && holdTarget"
+            class="relative w-full h-1.5 mt-1 rounded-full border border-nb-border bg-nb-overlay overflow-hidden dark:bg-zinc-700"
+            data-testid="hold-progress"
+          >
+            <div
+              :class="['absolute inset-y-0 left-0', holdElapsed >= holdTarget ? 'bg-green-500' : 'bg-purple-500']"
+              :style="{ width: `${Math.min(100, (holdElapsed / holdTarget) * 100)}%` }"
             />
           </div>
           <div
@@ -171,7 +212,7 @@
             max="10"
             tabindex="0"
             class="text-base font-bold text-black bg-transparent border-none text-center w-16 focus:outline-none dark:text-white"
-            placeholder="0"
+            :placeholder="set.type === 'failure' ? '10' : '0'"
             @input="
               $emit(
                 'update:rpe',
@@ -271,11 +312,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onUnmounted } from "vue";
 import { useI18n } from "vue-i18n";
 import Popover from "@/volt/Popover.vue";
 import DestructiveButton from "@/components/DestructiveButton.vue";
 import { formatSetTarget } from "@/utils/plan";
+import { SET_TYPE_CLASS, formatDuration, parseDuration } from "@/utils/sets";
 import type { Arm, Target, WorkoutExercise, WorkoutSet } from "@/types/domain";
 
 const { t } = useI18n();
@@ -306,6 +348,8 @@ const props = withDefaults(
     target?: Target | null;
     /** The target's weight for this set's arm */
     targetWeight?: number | null;
+    /** Sets are ticked off as done, in a workout but not in a template */
+    trackDone?: boolean;
   }>(),
   {
     isWeightRecord: false,
@@ -314,6 +358,7 @@ const props = withDefaults(
     highestReps: null,
     target: null,
     targetWeight: null,
+    trackDone: false,
   },
 );
 
@@ -338,21 +383,6 @@ const repsPlaceholder = computed(() =>
 const isEmpty = (value: unknown) =>
   value === null || value === undefined || value === "";
 
-// Offered until something is logged, so a set done as planned is one tap
-const canFillTarget = computed(() => {
-  if (!props.target || !isEmpty(props.set.weight)) return false;
-  const hasTarget =
-    props.targetWeight !== null ||
-    (props.exercise.displayType === "reps"
-      ? props.target.reps !== null
-      : Boolean(props.target.time));
-  const logged =
-    props.exercise.displayType === "reps"
-      ? !isEmpty(props.set.reps)
-      : Boolean(props.set.time);
-  return hasTarget && !logged;
-});
-
 // Check if this is the last set in the exercise (only last set shows add-set field)
 const isLastSet = computed(() => {
   return props.setIndex === props.exercise.sets.length - 1;
@@ -360,6 +390,8 @@ const isLastSet = computed(() => {
 
 const emit = defineEmits<{
   toggleSetType: [];
+  pickSetType: [];
+  toggleDone: [];
   "update:weight": [value: number | null];
   "update:reps": [value: number | null];
   "update:time": [value: string];
@@ -371,18 +403,95 @@ const emit = defineEmits<{
 }>();
 
 /**
- * Log the set exactly as the target prescribes
+ * Tick the set off, or undo that. A set with a target is first filled in as
+ * planned where nothing was logged yet, so a set done as planned is one tap.
  */
+function tickOff() {
+  if (!props.set.done) fillTarget();
+  emit("toggleDone");
+}
+
 function fillTarget() {
   const target = props.target;
   if (!target) return;
-  if (props.targetWeight !== null) emit("update:weight", props.targetWeight);
+  if (props.targetWeight !== null && isEmpty(props.set.weight)) emit("update:weight", props.targetWeight);
   if (props.exercise.displayType === "reps") {
-    if (target.reps !== null) emit("update:reps", target.reps);
-  } else if (target.time) {
+    if (target.reps !== null && isEmpty(props.set.reps)) emit("update:reps", target.reps);
+  } else if (target.time && !props.set.time) {
     emit("update:time", target.time);
   }
 }
+
+// A long press on the badge opens the set type list, a tap flips warm up
+const LONG_PRESS_MS = 400;
+let pressTimer: ReturnType<typeof setTimeout> | null = null;
+let longPressed = false;
+
+function pressStart() {
+  longPressed = false;
+  pressCancel();
+  pressTimer = setTimeout(() => {
+    pressTimer = null;
+    longPressed = true;
+    emit("pickSetType");
+  }, LONG_PRESS_MS);
+}
+
+function pressEnd() {
+  pressCancel();
+}
+
+function pressCancel() {
+  if (pressTimer) clearTimeout(pressTimer);
+  pressTimer = null;
+}
+
+function badgeClick() {
+  // The click that ends a long press is not a tap
+  if (longPressed) {
+    longPressed = false;
+    return;
+  }
+  emit("toggleSetType");
+}
+
+// The hold stopwatch counts from when it started, so a locked screen does
+// not stop it
+const holdStartedAt = ref<number | null>(null);
+const holdNow = ref(Date.now());
+let holdTicker: ReturnType<typeof setInterval> | null = null;
+const holdElapsed = computed(() =>
+  holdStartedAt.value === null ? 0 : Math.floor((holdNow.value - holdStartedAt.value) / 1000),
+);
+const holdTarget = computed(() => parseDuration(props.target?.time));
+
+function toggleHold() {
+  if (holdStartedAt.value === null) {
+    holdStartedAt.value = Date.now();
+    holdNow.value = holdStartedAt.value;
+    holdTicker = setInterval(() => {
+      holdNow.value = Date.now();
+    }, 200);
+    return;
+  }
+  holdNow.value = Date.now();
+  const elapsed = holdElapsed.value;
+  stopHold();
+  emit("update:time", formatDuration(elapsed));
+  // Stopping the hold is the set done, which starts rest
+  if (!props.set.done) emit("toggleDone");
+}
+
+function stopHold() {
+  if (holdTicker) clearInterval(holdTicker);
+  holdTicker = null;
+  holdStartedAt.value = null;
+}
+
+onUnmounted(() => {
+  stopHold();
+  pressCancel();
+});
 
 function handleSelectBlur() {
   // Force viewport update for iOS when select loses focus

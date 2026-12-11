@@ -178,7 +178,7 @@ describe("WorkoutEdit.vue", () => {
       expect(saved).toMatchObject({ name: "Test Workout", revision: 1 });
       expect(wrapper.vm.workout.id).toBe(saved.id);
       expect(mockShowError).not.toHaveBeenCalled();
-      expect(mockReplace).toHaveBeenCalledWith({ name: 'workout-edit', params: { id: saved.id } });
+      expect(mockReplace).toHaveBeenCalledWith({ name: 'workout-edit', params: { id: saved.id }, state: { firstSave: true } });
     });
   });
 

@@ -518,5 +518,63 @@
       "button": "Add all",
       "done": "Added"
     }
+  },
+  "set": {
+    "done": "Done",
+    "markDone": "Mark set done and start rest",
+    "markNotDone": "Mark set not done",
+    "fillAsPlanned": "Fill as planned and start rest"
+  },
+  "setType": {
+    "title": "Set {set} is a",
+    "badge": "Set {set}. Tap to flip warm up, hold for set types",
+    "tapHint": "A quick tap on the badge still flips between working set and warm up. Hold it for this list.",
+    "regular": {
+      "name": "Working set",
+      "hint": "Counts for records and plan targets"
+    },
+    "warmup": {
+      "name": "Warm up",
+      "hint": "Left out of records, volume and % of max"
+    },
+    "failure": {
+      "name": "To failure",
+      "hint": "Last rep missed. Counts as RPE 10"
+    },
+    "drop": {
+      "name": "Drop set",
+      "hint": "Right after the set before, lighter"
+    }
+  },
+  "rest": {
+    "title": "Rest",
+    "open": "Open the rest timer",
+    "skip": "Skip",
+    "of": "of {total}",
+    "next": "Next:",
+    "nextSet": "Set {set}",
+    "forExercise": "Rest for {exercise}",
+    "presetHint": "Kept for this exercise. Others rest as long as the default in Settings.",
+    "autoStart": "Start when I tick a set",
+    "notify": "Vibrate and notify when it ends",
+    "over": "Rest is over",
+    "overBody": "Time for the next set of {exercise}",
+    "settingsTitle": "Rest timer",
+    "settingsDescription": "How long to rest between sets, unless an exercise has a length of its own."
+  },
+  "hold": {
+    "start": "Start hold",
+    "stop": "Stop hold"
+  },
+  "warmup": {
+    "chip": "Warm up",
+    "title": "Warm up to {weight} {unit}",
+    "hint": "Steps up to the first working set. Tick a step to log it as a warm up set.",
+    "steps": "Steps",
+    "log": "Log warm up set",
+    "remove": "Remove warm up set",
+    "logAll": "Log all as warm up sets",
+    "count": "{n} warm up | {n} warm ups",
+    "range": "{low} to {high} {unit}"
   }
 }

@@ -8,8 +8,12 @@ import (
 
 // WorkoutSet is one logged set. Empty weight and reps mean the set was not done yet,
 // which is how a set prefilled from a plan's target starts out.
+//
+// A warm up is left out of records, volume and % of max. Failure and drop
+// sets are working sets: failure means the last rep was missed and counts as
+// RPE 10, a drop set follows the set before it at a lighter weight.
 type WorkoutSet struct {
-	Type     string   `json:"type" enum:"regular,warmup"`
+	Type     string   `json:"type" enum:"regular,warmup,failure,drop"`
 	Weight   *float64 `json:"weight" minimum:"0" maximum:"99999"`
 	Distance *float64 `json:"distance" minimum:"0"`
 	Reps     *int32   `json:"reps" minimum:"0" maximum:"10000"`
@@ -21,6 +25,8 @@ type WorkoutSet struct {
 	// prescribed by, and say which of that target's sets it is.
 	TargetID  *uuid.UUID `json:"targetId,omitempty"`
 	TargetSeq *int32     `json:"targetSeq,omitempty" minimum:"1"`
+	// Done is ticked off in the live workout, which starts the rest timer.
+	Done bool `json:"done,omitempty" doc:"Ticked off as done during the workout."`
 }
 
 // WorkoutExercise is an exercise as performed in a workout. Name and attributes are a

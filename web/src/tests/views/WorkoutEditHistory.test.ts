@@ -105,4 +105,17 @@ describe("WorkoutEdit history", () => {
     expect(requested.some((path) => path.startsWith("/api/exercises/history"))).toBe(false);
     expect(requested.some((path) => /^\/api\/workouts(\?|$)/.test(path))).toBe(false);
   });
+
+  it("names a template in the header", async () => {
+    route.name = "template-edit";
+    wrapper = mount(WorkoutEdit, { global: { stubs: { ExerciseSelector: true } } });
+    await flushPromises();
+    expect(wrapper.find("h1").text()).toBe("New Template");
+    wrapper.unmount();
+
+    const id = seed().templates[0]!.id;
+    wrapper = mount(WorkoutEdit, { props: { id }, global: { stubs: { ExerciseSelector: true } } });
+    await flushPromises();
+    expect(wrapper.find("h1").text()).toBe("Edit Template");
+  });
 });

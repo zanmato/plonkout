@@ -64,6 +64,7 @@ func (s *Service) History(ctx context.Context, names []string, excludeID *uuid.U
 		sets[row.WorkoutExerciseID] = append(sets[row.WorkoutExerciseID], workout.WorkoutSet{
 			Type: row.Type, Weight: row.Weight, Distance: row.Distance, Reps: row.Reps, Time: row.Time,
 			RPE: row.Rpe, Arm: row.Arm, Notes: row.Notes, TargetID: row.TargetID, TargetSeq: row.TargetSeq,
+			Done: row.Done,
 		})
 	}
 	for _, row := range rows {

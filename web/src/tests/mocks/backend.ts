@@ -369,7 +369,7 @@ function compare(session: Session, workout: Workout): Comparison {
     const best = Math.max(
       0,
       ...logged
-        .filter((set) => set.type === "regular" && set.weight !== null && set.reps !== null)
+        .filter((set) => set.type !== "warmup" && set.weight !== null && set.reps !== null)
         .map((set) => epley1RM(set.weight!, set.reps!)),
     );
     return {
@@ -457,7 +457,8 @@ const noContent = () => new HttpResponse(null, { status: 204 });
 // The server refuses fields it does not know, so the fake does too. That keeps
 // editor only state from leaking into request bodies unnoticed.
 
-const setFields = ["type", "weight", "distance", "reps", "time", "rpe", "arm", "notes", "targetId", "targetSeq"];
+const setFields = ["type", "weight", "distance", "reps", "time", "rpe", "arm", "notes", "targetId", "targetSeq", "done"];
+const setTypes = ["regular", "warmup", "failure", "drop"];
 const exerciseFields = [
   "exerciseId",
   "name",
@@ -492,7 +493,10 @@ function checkLoggedExercises(exercises: unknown, at: string): string[] {
     }
     if (typeof exercise.name !== "string" || !exercise.name.trim()) errors.push(`${where}.name must not be empty`);
     const sets = Array.isArray(exercise.sets) ? (exercise.sets as Body[]) : [];
-    sets.forEach((set, j) => errors.push(...unknownFields(set, setFields, `${where}.sets[${j}]`)));
+    sets.forEach((set, j) => {
+      errors.push(...unknownFields(set, setFields, `${where}.sets[${j}]`));
+      if (!setTypes.includes(set.type as string)) errors.push(`${where}.sets[${j}].type is not a set type`);
+    });
     return errors;
   });
 }

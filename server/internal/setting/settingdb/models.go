@@ -358,4 +358,5 @@ type WorkoutSet struct {
 	Notes             string
 	TargetID          *uuid.UUID
 	TargetSeq         *int32
+	Done              bool
 }

@@ -76,7 +76,7 @@ func compare(session Session, rows []plandb.ListActualSetsRow) Comparison {
 		byTarget := map[uuid.UUID][]plandb.ListActualSetsRow{}
 		best := 0.0
 		for _, row := range logged {
-			if row.Type == "regular" && row.Weight != nil && row.Reps != nil {
+			if row.Type != "warmup" && row.Weight != nil && row.Reps != nil {
 				best = math.Max(best, Epley1RM(*row.Weight, *row.Reps))
 			}
 			if row.TargetID == nil {
@@ -117,9 +117,8 @@ func compareTarget(target Target, planned PlannedExercise, rows []plandb.ListAct
 			seqs = append(seqs, seq)
 		}
 		bySeq[seq] = append(bySeq[seq], row)
-		if row.Rpe != nil && (out.TopRPE == nil || *row.Rpe > *out.TopRPE) {
-			rpe := *row.Rpe
-			out.TopRPE = &rpe
+		if rpe := effectiveRPE(row); rpe != nil && (out.TopRPE == nil || *rpe > *out.TopRPE) {
+			out.TopRPE = rpe
 		}
 	}
 
@@ -177,9 +176,23 @@ func cmpWeight(a, b *float64) int {
 	return 0
 }
 
+// effectiveRPE is the RPE a set was logged with. A set to failure is RPE 10
+// when no RPE was written down.
+func effectiveRPE(row plandb.ListActualSetsRow) *float64 {
+	if row.Rpe != nil {
+		rpe := *row.Rpe
+		return &rpe
+	}
+	if row.Type == "failure" {
+		ten := 10.0
+		return &ten
+	}
+	return nil
+}
+
 func actual(row plandb.ListActualSetsRow) ActualSet {
 	return ActualSet{
-		Weight: row.Weight, Reps: row.Reps, Time: row.Time, RPE: row.Rpe, Arm: row.Arm, Type: row.Type,
+		Weight: row.Weight, Reps: row.Reps, Time: row.Time, RPE: effectiveRPE(row), Arm: row.Arm, Type: row.Type,
 		TargetSeq: row.TargetSeq,
 	}
 }

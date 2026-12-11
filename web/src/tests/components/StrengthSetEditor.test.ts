@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import StrengthSetEditor from "@/components/StrengthSetEditor.vue";
 import type { Target, WorkoutExercise, WorkoutSet } from "@/types/domain";
@@ -45,6 +45,7 @@ function createWrapper(props: {
   exercise?: WorkoutExercise;
   target?: Target | null;
   targetWeight?: number | null;
+  trackDone?: boolean;
 }) {
   const set = props.set ?? emptySet();
   return mount(StrengthSetEditor, {
@@ -58,6 +59,7 @@ function createWrapper(props: {
       maxPercentage: "",
       target: props.target,
       targetWeight: props.targetWeight,
+      trackDone: props.trackDone ?? true,
     },
     global: { stubs: { Popover: true } },
   });
@@ -89,11 +91,12 @@ describe("StrengthSetEditor.vue with a plan target", () => {
     expect(inputs[1]!.attributes("placeholder")).toBe("5");
   });
 
-  it("fills the set as planned in one tap", async () => {
+  it("fills the set as planned and ticks it off in one tap", async () => {
     const wrapper = createWrapper({ target: target(), targetWeight: 119.5 });
     await wrapper.find('[data-testid="as-planned"]').trigger("click");
     expect(wrapper.emitted("update:weight")).toEqual([[119.5]]);
     expect(wrapper.emitted("update:reps")).toEqual([[5]]);
+    expect(wrapper.emitted("toggleDone")).toHaveLength(1);
   });
 
   it("fills the time of a planned hold", async () => {
@@ -107,15 +110,100 @@ describe("StrengthSetEditor.vue with a plan target", () => {
     await wrapper.find('[data-testid="as-planned"]').trigger("click");
     expect(wrapper.emitted("update:weight")).toEqual([[20]]);
     expect(wrapper.emitted("update:time")).toEqual([["0:30"]]);
+    expect(wrapper.emitted("toggleDone")).toHaveLength(1);
   });
 
-  it("hides the as planned button once something is logged", () => {
+  it("keeps what was logged and fills only the rest", async () => {
     const logged = emptySet({ weight: 140 });
     const wrapper = createWrapper({ set: logged, target: target(), targetWeight: 145 });
-    expect(wrapper.find('[data-testid="set-target"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="as-planned"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="as-planned"]').trigger("click");
+    expect(wrapper.emitted("update:weight")).toBeUndefined();
+    expect(wrapper.emitted("update:reps")).toEqual([[5]]);
+    expect(wrapper.emitted("toggleDone")).toHaveLength(1);
+  });
 
-    const withReps = createWrapper({ set: emptySet({ reps: 5 }), target: target(), targetWeight: 145 });
-    expect(withReps.find('[data-testid="as-planned"]').exists()).toBe(false);
+  it("shows a done set as Done and undoes it without touching the values", async () => {
+    const done = emptySet({ weight: 145, reps: 5, done: true });
+    const wrapper = createWrapper({ set: done, target: target(), targetWeight: 145 });
+    expect(wrapper.find('[data-testid="as-planned"]').exists()).toBe(false);
+    const button = wrapper.find('[data-testid="set-done"]');
+    expect(button.text()).toContain("Done");
+    expect(button.attributes("aria-pressed")).toBe("true");
+    await button.trigger("click");
+    expect(wrapper.emitted("toggleDone")).toHaveLength(1);
+    expect(wrapper.emitted("update:weight")).toBeUndefined();
+  });
+
+  it("has no buttons to tick off in a template", () => {
+    const wrapper = createWrapper({ target: target(), targetWeight: 145, trackDone: false });
+    expect(wrapper.find('[data-testid="as-planned"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="set-done"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="hold-toggle"]').exists()).toBe(false);
+  });
+});
+
+describe("StrengthSetEditor.vue ticking off and set types", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("offers Done on a set without a target", async () => {
+    const wrapper = createWrapper({});
+    const button = wrapper.find('[data-testid="set-done"]');
+    expect(button.text()).toContain("Done");
+    expect(button.attributes("aria-pressed")).toBe("false");
+    await button.trigger("click");
+    expect(wrapper.emitted("toggleDone")).toHaveLength(1);
+  });
+
+  it("flips warm up on a tap and opens the set types on a long press", async () => {
+    vi.useFakeTimers();
+    const wrapper = createWrapper({});
+    const badge = wrapper.find('[data-testid="set-badge"]');
+
+    await badge.trigger("pointerdown");
+    vi.advanceTimersByTime(100);
+    await badge.trigger("pointerup");
+    await badge.trigger("click");
+    expect(wrapper.emitted("toggleSetType")).toHaveLength(1);
+    expect(wrapper.emitted("pickSetType")).toBeUndefined();
+
+    await badge.trigger("pointerdown");
+    vi.advanceTimersByTime(450);
+    await badge.trigger("pointerup");
+    await badge.trigger("click");
+    expect(wrapper.emitted("pickSetType")).toHaveLength(1);
+    expect(wrapper.emitted("toggleSetType")).toHaveLength(1);
+  });
+
+  it("colors the badge by set type and hints RPE 10 for a set to failure", () => {
+    const failure = createWrapper({ set: emptySet({ type: "failure" }) });
+    expect(failure.find('[data-testid="set-badge"]').classes()).toContain("bg-red-500");
+    expect(failure.findAll('input[type="number"]')[2]!.attributes("placeholder")).toBe("10");
+    const drop = createWrapper({ set: emptySet({ type: "drop" }) });
+    expect(drop.find('[data-testid="set-badge"]').classes()).toContain("bg-sky-300");
+  });
+
+  it("times a hold and writes it into the set", async () => {
+    vi.useFakeTimers();
+    const hold = exercise({ displayType: "time" });
+    const wrapper = createWrapper({
+      exercise: hold,
+      target: target({ reps: null, time: "0:20", weight: 25 }),
+      targetWeight: 25,
+    });
+    await wrapper.find('[data-testid="hold-toggle"]').trigger("click");
+    expect(wrapper.find('[data-testid="hold-elapsed"]').exists()).toBe(true);
+
+    vi.advanceTimersByTime(10_000);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="hold-elapsed"]').text()).toBe("0:10");
+    expect(wrapper.find('[data-testid="hold-progress"] div').attributes("style")).toContain("width: 50%");
+
+    vi.advanceTimersByTime(12_000);
+    await wrapper.find('[data-testid="hold-toggle"]').trigger("click");
+    expect(wrapper.emitted("update:time")).toEqual([["0:22"]]);
+    expect(wrapper.emitted("toggleDone")).toHaveLength(1);
+    expect(wrapper.find('[data-testid="hold-elapsed"]').exists()).toBe(false);
   });
 });

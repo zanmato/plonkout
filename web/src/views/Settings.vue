@@ -106,6 +106,44 @@
           />
         </div>
 
+        <!-- Rest Timer Setting -->
+        <div class="mb-6">
+          <h3 class="text-xl font-semibold text-black dark:text-white mb-2">
+            {{ t("rest.settingsTitle") }}
+          </h3>
+          <p class="text-sm text-black dark:text-white opacity-70 mb-4">
+            {{ t("rest.settingsDescription") }}
+          </p>
+          <SelectButton
+            v-model="restSeconds"
+            :options="restOptions"
+            optionLabel="label"
+            optionValue="value"
+            :allowEmpty="false"
+            class="w-full"
+            data-testid="rest-default"
+            @change="rest.setDefaultSeconds(restSeconds)"
+          />
+          <label class="mt-4 flex items-center justify-between gap-3 text-sm font-semibold text-black dark:text-white">
+            {{ t("rest.autoStart") }}
+            <input
+              type="checkbox"
+              class="w-6 h-6 accent-purple-500"
+              :checked="rest.settings.autoStart"
+              @change="rest.setAutoStart(($event.target as HTMLInputElement).checked)"
+            />
+          </label>
+          <label class="mt-3 flex items-center justify-between gap-3 text-sm font-semibold text-black dark:text-white">
+            {{ t("rest.notify") }}
+            <input
+              type="checkbox"
+              class="w-6 h-6 accent-purple-500"
+              :checked="rest.settings.notify"
+              @change="rest.setNotify(($event.target as HTMLInputElement).checked)"
+            />
+          </label>
+        </div>
+
         <!-- Data Management -->
         <div class="mb-6">
           <h3 class="text-xl font-semibold text-black dark:text-white mb-2">
@@ -184,6 +222,7 @@ import AccountSettings from "@/components/AccountSettings.vue";
 import NeoButton from "@/components/NeoButton.vue";
 import VoltSelect from "@/volt/Select.vue";
 import SelectButton from "@/volt/SelectButton.vue";
+import { DEFAULT_REST_SECONDS, REST_PRESETS, formatRest, loadRestSettings, useRestTimer } from "@/composables/useRestTimer";
 import {
   COMPARE_SCOPES,
   type CompareScope,
@@ -203,6 +242,9 @@ const compareScope = ref<CompareScope>("intensity");
 const distanceUnit = ref("km");
 const theme = ref<Theme>("system");
 const dominantArm = ref<DominantArm>("right");
+const rest = useRestTimer();
+const restSeconds = ref(DEFAULT_REST_SECONDS);
+const restOptions = REST_PRESETS.map((value) => ({ value, label: formatRest(value) }));
 const importing = ref(false);
 const importInput = useTemplateRef<HTMLInputElement>("importInput");
 const storageUsed = ref("");
@@ -374,6 +416,8 @@ async function loadSettings() {
     weightUnit.value = savedWeightUnit;
     distanceUnit.value = savedDistanceUnit;
     dominantArm.value = await getSetting<DominantArm>("dominantArm", "right");
+    await loadRestSettings();
+    restSeconds.value = rest.settings.defaultSeconds;
   } catch (error) {
     console.error(t("settings.loadError"), error);
   }

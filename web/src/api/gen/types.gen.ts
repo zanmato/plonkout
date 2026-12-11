@@ -1110,13 +1110,17 @@ export type WorkoutPage = {
 export type WorkoutSet = {
     arm: '' | 'left' | 'right' | 'both';
     distance: number | null;
+    /**
+     * Ticked off as done during the workout.
+     */
+    done?: boolean;
     notes: string;
     reps: number | null;
     rpe: number | null;
     targetId?: string;
     targetSeq?: number;
     time: string;
-    type: 'regular' | 'warmup';
+    type: 'regular' | 'warmup' | 'failure' | 'drop';
     weight: number | null;
 };
 

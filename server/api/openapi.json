@@ -3474,6 +3474,10 @@
               "null"
             ]
           },
+          "done": {
+            "description": "Ticked off as done during the workout.",
+            "type": "boolean"
+          },
           "notes": {
             "maxLength": 1000,
             "type": "string"
@@ -3511,7 +3515,9 @@
           "type": {
             "enum": [
               "regular",
-              "warmup"
+              "warmup",
+              "failure",
+              "drop"
             ],
             "type": "string"
           },

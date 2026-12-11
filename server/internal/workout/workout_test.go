@@ -185,3 +185,38 @@ func TestLatestWorkoutAndRange(t *testing.T) {
 		t.Fatal("expected every workout, newest first")
 	}
 }
+
+func TestSetTypesAndDone(t *testing.T) {
+	h := apitest.New(t)
+	u := h.NewUser()
+	in := workout.WorkoutInput{
+		Name: "Arms", Started: time.Date(2026, 12, 1, 17, 0, 0, 0, time.UTC),
+		Exercises: []workout.WorkoutExercise{{
+			Name: "Hammer Curl", Type: "strength", DisplayType: "reps",
+			Sets: []workout.WorkoutSet{
+				{Type: "warmup", Weight: ptr(10.0), Reps: ptr(int32(10)), Done: true},
+				{Type: "regular", Weight: ptr(22.0), Reps: ptr(int32(8)), Done: true},
+				{Type: "failure", Weight: ptr(22.0), Reps: ptr(int32(7))},
+				{Type: "drop", Weight: ptr(16.0), Reps: ptr(int32(9))},
+			},
+		}},
+	}
+	var created workout.Workout
+	h.Expect(h.Do(http.MethodPost, "/workouts", in, u.Session), http.StatusCreated).Decode(t, &created)
+	var got workout.Workout
+	h.Expect(h.Do(http.MethodGet, "/workouts/"+created.ID.String(), nil, u.Session), http.StatusOK).Decode(t, &got)
+	sets := got.Exercises[0].Sets
+	if sets[0].Type != "warmup" || !sets[0].Done || !sets[1].Done || sets[2].Type != "failure" || sets[2].Done || sets[3].Type != "drop" {
+		t.Fatalf("set types and done did not round trip: %+v", sets)
+	}
+
+	// Failure and drop sets are working sets in the light list
+	var page workout.WorkoutPage
+	h.Expect(h.Do(http.MethodGet, "/workouts/summaries", nil, u.Session), http.StatusOK).Decode(t, &page)
+	if ex := page.Workouts[0].Exercises[0]; ex.Sets != 3 || ex.Volume != 22*8+22*7+16*9 {
+		t.Fatalf("expected 3 working sets: %+v", ex)
+	}
+
+	in.Exercises[0].Sets[0].Type = "superset"
+	h.Expect(h.Do(http.MethodPost, "/workouts", in, u.Session), http.StatusUnprocessableEntity)
+}

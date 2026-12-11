@@ -4,6 +4,7 @@ import { createHead } from "@unhead/vue/client";
 import { createI18n } from "vue-i18n";
 import { client } from "@/api/gen/client.gen";
 import { clearSettingsCache } from "@/api/data";
+import { resetRestTimer } from "@/composables/useRestTimer";
 import { API, server } from "./helpers/msw";
 import { backend } from "./mocks/backend";
 
@@ -21,6 +22,7 @@ afterEach(() => {
   server.resetHandlers();
   backend.reset();
   clearSettingsCache();
+  resetRestTimer();
 });
 afterAll(() => server.close());
 

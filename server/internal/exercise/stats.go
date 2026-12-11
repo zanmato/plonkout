@@ -78,7 +78,7 @@ func (s *Service) Stats(ctx context.Context, name, arm string, from *time.Time) 
 
 	for _, row := range rows {
 		workouts[row.WorkoutID] = true
-		if row.Type != "regular" || row.Weight == nil || row.Reps == nil || *row.Weight <= 0 || *row.Reps <= 0 {
+		if row.Type == "warmup" || row.Weight == nil || row.Reps == nil || *row.Weight <= 0 || *row.Reps <= 0 {
 			continue
 		}
 		// A set for both arms counts for either one.

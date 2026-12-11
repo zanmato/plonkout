@@ -17,7 +17,7 @@
 
       <template #middle>
         <h1>
-          {{ isNew ? t("workout.new") : t("workout.edit") }}
+          {{ heading }}
         </h1>
       </template>
 
@@ -214,6 +214,17 @@
                       t(`exercise.intensity.${exercise.intensity || "any"}`)
                     }}
                   </button>
+                  <!-- Warm up ramp up to the first working set -->
+                  <button
+                    v-if="!isTemplate && workingWeight(exercise) !== null"
+                    type="button"
+                    class="mt-1 ml-1 inline-flex items-center gap-1 border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold shadow-brutal-sm bg-orange-300 text-black"
+                    :data-testid="`warmup-chip-${exerciseIndex}`"
+                    @click="warmupFor = exerciseIndex"
+                  >
+                    <span class="material-icons text-sm">trending_up</span>
+                    {{ t("warmup.chip") }}
+                  </button>
                 </div>
                 <div class="flex items-center space-x-2 shrink-0">
                   <NeoButton
@@ -310,9 +321,28 @@
 
                 <!-- Use Strength Set Editor for strength exercises -->
                 <template v-else>
-                  <StrengthSetEditor
+                  <template
                     v-for="(set, setIndex) in exercise.sets"
                     :key="`strength-${setIndex}`"
+                  >
+                  <!-- Warm ups that are done fold into one row -->
+                  <button
+                    v-if="!isTemplate && setIndex === 0 && foldedWarmups(exercise.sets).length > 0"
+                    type="button"
+                    class="flex items-center gap-3 p-2 text-left bg-nb-overlay border-2 border-nb-border rounded-lg shadow-brutal-sm text-black dark:bg-zinc-800 dark:text-white"
+                    :aria-expanded="expandedWarmups.has(exerciseIndex)"
+                    :data-testid="`warmup-summary-${exerciseIndex}`"
+                    @click="toggleWarmupsExpanded(exerciseIndex)"
+                  >
+                    <span class="w-9 h-9 shrink-0 border-2 border-nb-border rounded-full flex items-center justify-center text-sm font-bold bg-orange-500 text-white">W</span>
+                    <span class="flex-1 min-w-0">
+                      <span class="block font-bold">{{ t("warmup.count", foldedWarmups(exercise.sets).length) }}</span>
+                      <span class="block text-xs opacity-70">{{ warmupRange(exercise) }}</span>
+                    </span>
+                    <span class="material-icons">{{ expandedWarmups.has(exerciseIndex) ? "expand_less" : "expand_more" }}</span>
+                  </button>
+                  <StrengthSetEditor
+                    v-if="!isFolded(exercise, exerciseIndex, setIndex)"
                     :ref="(el) => registerSetEditor(exerciseIndex, setIndex, el)"
                     :set="set"
                     :exercise="exercise"
@@ -324,13 +354,15 @@
                     :weight-unit="weightUnit"
                     :is-weight-record="
                       Boolean(
-                        set.weight &&
+                        set.type !== 'warmup' &&
+                          set.weight &&
                           isWeightRecord(exercise.name, set.weight, set.arm),
                       )
                     "
                     :is-rep-record="
                       Boolean(
-                        set.reps &&
+                        set.type !== 'warmup' &&
+                          set.reps &&
                           set.weight &&
                           isRepRecord(
                             exercise.name,
@@ -355,7 +387,10 @@
                     "
                     :target="targetOf(set)"
                     :target-weight="targetWeightOf(exercise, set)"
+                    :track-done="!isTemplate"
                     @toggle-set-type="toggleSetType(exerciseIndex, setIndex)"
+                    @pick-set-type="setTypePicker = { exerciseIndex, setIndex }"
+                    @toggle-done="toggleDone(exerciseIndex, setIndex)"
                     @update:weight="
                       updateSetField(exerciseIndex, setIndex, 'weight', $event)
                     "
@@ -377,6 +412,7 @@
                     @add-set="addSet(exerciseIndex)"
                     @delete-set="deleteSet(exerciseIndex, setIndex)"
                   />
+                  </template>
                 </template>
               </div>
 
@@ -457,6 +493,28 @@
       @select="addExercise"
     />
 
+    <!-- Set type list, from a long press on a set's badge -->
+    <SetTypeSheet
+      v-if="pickerSet"
+      :current="pickerSet.type"
+      :set-number="pickerNumber"
+      @close="setTypePicker = null"
+      @pick="pickSetType"
+    />
+
+    <!-- Warm up ramp of an exercise -->
+    <WarmupSheet
+      v-if="warmupExercise && workingWeight(warmupExercise) !== null"
+      :working-weight="workingWeight(warmupExercise)!"
+      :weight-unit="weightUnit"
+      :increment="warmupIncrement(warmupExercise)"
+      :sets="warmupExercise.sets"
+      :initial-count="warmupCount(warmupExercise)"
+      @close="warmupFor = null"
+      @toggle="toggleWarmup(warmupFor!, $event)"
+      @log-all="logAllWarmups(warmupFor!, $event)"
+    />
+
     <!-- Exercise Stats Modal -->
     <ExerciseStats
       v-if="selectedExerciseForStats"
@@ -509,13 +567,27 @@ import { useUnits } from "@/composables/useUnits";
 import { useExerciseHistory } from "@/composables/useExerciseHistory";
 import { INTENSITIES, formatEntrySets } from "@/utils/exerciseHistory";
 import { copyExercise } from "@/utils/copyExercise";
-import { targetWeightFor, type DominantArm } from "@/utils/plan";
+import { formatSetTarget, targetWeightFor, type DominantArm } from "@/utils/plan";
+import SetTypeSheet from "@/components/SetTypeSheet.vue";
+import WarmupSheet from "@/components/WarmupSheet.vue";
+import { loadRestSettings, useRestTimer } from "@/composables/useRestTimer";
+import {
+  SET_TYPE_LETTER,
+  findWarmup,
+  foldedWarmups,
+  isNumberedSet,
+  warmupInsertIndex,
+  weightIncrement,
+  type WarmupStep,
+} from "@/utils/sets";
+import { FIRST_SAVE_STATE } from "@/utils/viewKey";
 import type {
   DateLike,
   Exercise,
   Intensity,
   PlannedExercise,
   PlannedSession,
+  SetType,
   Target,
   Workout,
   WorkoutExercise,
@@ -539,6 +611,7 @@ interface LastTimeSummary {
 
 const router = useRouter();
 const route = useRoute();
+const rest = useRestTimer();
 const { t, d } = useI18n();
 const { showSuccess, showError } = useToast();
 
@@ -586,6 +659,11 @@ const {
 
 const isNew = computed(() => !props.id);
 const isTemplate = computed(() => route.name === "template-edit");
+const heading = computed(() =>
+  isTemplate.value
+    ? t(isNew.value ? "templates.new" : "templates.edit")
+    : t(isNew.value ? "workout.new" : "workout.edit"),
+);
 
 // Set dynamic page title
 useHead({
@@ -770,7 +848,7 @@ async function saveWorkout(): Promise<void> {
         updated: saved.updated,
       });
       if (wasNew) {
-        router.replace({ name: "template-edit", params: { id: saved.id! } });
+        router.replace({ name: "template-edit", params: { id: saved.id! }, state: FIRST_SAVE_STATE });
       }
     } else {
       const saved = await saveWorkoutToDB(data);
@@ -782,7 +860,7 @@ async function saveWorkout(): Promise<void> {
         updated: saved.updated,
       });
       if (wasNew) {
-        router.replace({ name: "workout-edit", params: { id: saved.id! } });
+        router.replace({ name: "workout-edit", params: { id: saved.id! }, state: FIRST_SAVE_STATE });
       }    }
   } catch (error) {
     if (error instanceof ApiError && error.code === "stale_revision") {
@@ -958,6 +1036,134 @@ function toggleSetType(exerciseIndex: number, setIndex: number): void {
   set.type = set.type === "warmup" ? "regular" : "warmup";
 }
 
+// The set whose type is being picked from the list
+const setTypePicker = ref<{ exerciseIndex: number; setIndex: number } | null>(null);
+const pickerSet = computed(() => {
+  const at = setTypePicker.value;
+  return at ? (workout.value.exercises[at.exerciseIndex]?.sets[at.setIndex] ?? null) : null;
+});
+const pickerNumber = computed(() => {
+  const at = setTypePicker.value;
+  const exercise = at ? workout.value.exercises[at.exerciseIndex] : undefined;
+  return at && exercise && pickerSet.value
+    ? getSetNumber(exercise.sets, at.setIndex, exercise, pickerSet.value)
+    : "";
+});
+
+/**
+ * Give a set the type picked from the list. A set to failure is RPE 10.
+ */
+function pickSetType(type: SetType): void {
+  const set = pickerSet.value;
+  setTypePicker.value = null;
+  if (!set) return;
+  set.type = type;
+  if (type === "failure" && (set.rpe === null || set.rpe === undefined)) set.rpe = 10;
+}
+
+/**
+ * Tick a set off as done, which starts rest, or undo that
+ */
+function toggleDone(exerciseIndex: number, setIndex: number): void {
+  const exercise = workout.value.exercises[exerciseIndex]!;
+  const set = exercise.sets[setIndex]!;
+  set.done = !set.done;
+  if (set.done && !isTemplate.value && rest.settings.autoStart) {
+    rest.start(exercise.name, nextSetLabel(exercise, setIndex));
+  }
+}
+
+/**
+ * What comes after a set, for the rest sheet: the next set not done yet
+ */
+function nextSetLabel(exercise: WorkoutExercise, setIndex: number): string {
+  const nextIndex = exercise.sets.findIndex((set, i) => i > setIndex && !set.done);
+  if (nextIndex < 0) return "";
+  const next = exercise.sets[nextIndex]!;
+  const number = getSetNumber(exercise.sets, nextIndex, exercise, next);
+  const target = targetOf(next);
+  const what = target
+    ? formatSetTarget(target, { unit: weightUnit.value, to: t("plan.to"), weight: targetWeightOf(exercise, next) })
+    : t("rest.nextSet", { set: number });
+  const arm = next.arm ? ` · ${t(`exercise.arms.${next.arm}`)}` : "";
+  return `${what}${target ? ` · ${t("rest.nextSet", { set: number })}` : ""}${arm}`;
+}
+
+// Warm up ramps: the exercise whose sheet is open, and which summaries are open
+const warmupFor = ref<number | null>(null);
+const warmupExercise = computed(() =>
+  warmupFor.value === null ? null : (workout.value.exercises[warmupFor.value] ?? null),
+);
+const expandedWarmups = ref(new Set<number>());
+
+function toggleWarmupsExpanded(exerciseIndex: number): void {
+  const next = new Set(expandedWarmups.value);
+  if (!next.delete(exerciseIndex)) next.add(exerciseIndex);
+  expandedWarmups.value = next;
+}
+
+function isFolded(exercise: WorkoutExercise, exerciseIndex: number, setIndex: number): boolean {
+  return !isTemplate.value && !expandedWarmups.value.has(exerciseIndex) && foldedWarmups(exercise.sets).includes(setIndex);
+}
+
+/** The folded warm ups' weights, e.g. 15 to 25 kg */
+function warmupRange(exercise: WorkoutExercise): string {
+  const weights = foldedWarmups(exercise.sets).map((i) => Number(exercise.sets[i]!.weight) || 0);
+  if (weights.length === 0) return "";
+  const low = Math.min(...weights);
+  const high = Math.max(...weights);
+  return low === high ? `${low} ${weightUnit.value}` : t("warmup.range", { low, high, unit: weightUnit.value });
+}
+
+/**
+ * The weight of the first working set, logged or planned, which a warm up
+ * ramp leads up to. Null for an exercise without one.
+ */
+function workingWeight(exercise: WorkoutExercise): number | null {
+  if (exercise.type !== "strength") return null;
+  const set = exercise.sets.find((s) => s.type !== "warmup");
+  if (!set) return null;
+  const weight = Number(set.weight) || targetWeightOf(exercise, set) || 0;
+  return weight > 0 ? weight : null;
+}
+
+function warmupIncrement(exercise: WorkoutExercise): number {
+  const weights = [
+    ...exercise.sets.filter((s) => s.type !== "warmup").map((s) => Number(s.weight) || 0),
+    ...(getLastTime(exercise)?.sets ?? []).map((s) => Number(s.weight) || 0),
+  ];
+  return weightIncrement(weights, weightUnit.value, workingWeight(exercise) ?? 0);
+}
+
+/** As many steps as were logged already or last time, 4 otherwise */
+function warmupCount(exercise: WorkoutExercise): number {
+  const count = (sets: { type?: string }[] = []) => sets.filter((s) => s.type === "warmup").length;
+  const logged = count(exercise.sets) || count(getLastTime(exercise)?.sets) || 4;
+  return Math.min(6, Math.max(3, logged));
+}
+
+function warmupSet(step: WarmupStep): WorkoutSet {
+  return { ...createNewSet(), type: "warmup", weight: step.weight, reps: step.reps, done: true };
+}
+
+/**
+ * Log a warm up step as a set before the working sets, or take it back out
+ */
+function toggleWarmup(exerciseIndex: number, step: WarmupStep): void {
+  const sets = workout.value.exercises[exerciseIndex]!.sets;
+  const at = findWarmup(sets, step);
+  if (at >= 0) sets.splice(at, 1);
+  else sets.splice(warmupInsertIndex(sets, step.weight), 0, warmupSet(step));
+}
+
+function logAllWarmups(exerciseIndex: number, steps: WarmupStep[]): void {
+  const sets = workout.value.exercises[exerciseIndex]!.sets;
+  for (const step of steps) {
+    if (findWarmup(sets, step) < 0) sets.splice(warmupInsertIndex(sets, step.weight), 0, warmupSet(step));
+  }
+  warmupFor.value = null;
+}
+
 /**
  * Update a specific field in a set
  */
@@ -985,41 +1191,20 @@ function getSetNumber(
   currentSet: WorkoutSet,
 ): string {
   const set = sets[setIndex]!;
+  // Single arm sets count per arm and say which
+  const sameArm = (s: WorkoutSet) => !(exercise.singleArm && currentSet.arm) || s.arm === currentSet.arm;
+  const armSuffix =
+    exercise.singleArm && currentSet.arm === "left" ? "L" : exercise.singleArm && currentSet.arm === "right" ? "R" : "";
+  const before = sets.slice(0, setIndex + 1).filter(sameArm);
 
   if (set.type === "warmup") {
-    // For warmup sets, count per arm for single-arm exercises
-    if (exercise.singleArm && currentSet.arm) {
-      const warmupSetsForArm = sets
-        .slice(0, setIndex + 1)
-        .filter((s) => s.type === "warmup" && s.arm === currentSet.arm);
-      const armSuffix =
-        currentSet.arm === "left" ? "L" : currentSet.arm === "right" ? "R" : "";
-      return `W${warmupSetsForArm.length}${armSuffix}`;
-    } else {
-      // For non-single arm exercises, count all warmup sets
-      const warmupSets = sets
-        .slice(0, setIndex + 1)
-        .filter((s) => s.type === "warmup");
-      return `W${warmupSets.length}`;
-    }
-  } else {
-    // For regular sets
-    if (exercise.singleArm && currentSet.arm) {
-      // Count sets for the specific arm
-      const armSets = sets
-        .slice(0, setIndex + 1)
-        .filter((s) => s.type === "regular" && s.arm === currentSet.arm);
-      const armSuffix =
-        currentSet.arm === "left" ? "L" : currentSet.arm === "right" ? "R" : "";
-      return `${armSets.length}${armSuffix}`;
-    } else {
-      // For non-single arm exercises or sets without arm specified
-      const regularSets = sets
-        .slice(0, setIndex + 1)
-        .filter((s) => s.type === "regular");
-      return `${regularSets.length}`;
-    }
+    return `W${before.filter((s) => s.type === "warmup").length}${armSuffix}`;
   }
+  // Failure and drop sets show their letter, failure still counts as a working set
+  if (set.type === "failure" || set.type === "drop") {
+    return `${SET_TYPE_LETTER[set.type]}${armSuffix}`;
+  }
+  return `${before.filter(isNumberedSet).length}${armSuffix}`;
 }
 
 /**
@@ -1031,7 +1216,7 @@ function getTotalVolume(exercise: WorkoutExercise): number {
   }
 
   return exercise.sets
-    .filter((set) => set.type === "regular" || !set.type) // Include sets without type (default to regular)
+    .filter((set) => set.type !== "warmup")
     .reduce((total, set) => {
       // Stringified so values stored as strings by older versions still count
       const weight = parseFloat(String(set.weight)) || 0;
@@ -1141,7 +1326,10 @@ onMounted(async () => {
   await loadWorkout();
   // Templates have no history to compare against. The history follows the
   // workout's exercises, so it waits for them.
-  if (!isTemplate.value) void loadHistory();
+  if (!isTemplate.value) {
+    void loadHistory();
+    void loadRestSettings();
+  }
   await loadPlannedSession();
 
   // Allow auto-save after initial load is complete

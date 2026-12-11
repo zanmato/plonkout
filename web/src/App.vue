@@ -26,9 +26,12 @@
     <!-- Toast notifications -->
     <VoltToast />
 
+    <!-- Rest between sets, docked above the tabs so it shows on every page -->
+    <RestBar v-if="showTabs" />
+
     <!-- Bottom tab navigation, hidden on the sign in pages -->
     <nav
-      v-if="!route.meta.public && route.name !== 'authorize'"
+      v-if="showTabs"
       class="border-t-2 border-black bg-white dark:bg-zinc-800 dark:text-white safe-area-bottom"
       style="box-shadow: 0 -4px 0px black"
     >
@@ -53,13 +56,15 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
 import { useRegisterSW } from "virtual:pwa-register/vue";
 import { getLocalPref, type Theme } from "@/utils/localPrefs";
 import { nextViewKey, type KeyedRoute } from "@/utils/viewKey";
+import RestBar from "@/components/RestBar.vue";
+import { setRestNotificationText } from "@/composables/useRestTimer";
 import VoltToast from "@/volt/Toast.vue";
 
 const { t, locale } = useI18n();
@@ -152,6 +157,16 @@ const tabs = [
 
 const route = useRoute();
 
+// The tabs and the rest bar are hidden on the sign in pages
+const showTabs = computed(() => !route.meta.public && route.name !== "authorize");
+
+// The rest over notification speaks the app's language
+watch(
+  locale,
+  () => setRestNotificationText(t("rest.over"), (exercise) => t("rest.overBody", { exercise })),
+  { immediate: true },
+);
+
 const snapshot = (): KeyedRoute => ({ name: route.name, path: route.path, params: { ...route.params } });
 const viewKey = ref(route.path);
 let lastRoute = snapshot();
@@ -159,7 +174,7 @@ let lastRoute = snapshot();
 watch(
   () => route.fullPath,
   () => {
-    viewKey.value = nextViewKey(viewKey.value, lastRoute, route);
+    viewKey.value = nextViewKey(viewKey.value, lastRoute, route, window.history.state);
     lastRoute = snapshot();
   },
   { flush: "sync" },

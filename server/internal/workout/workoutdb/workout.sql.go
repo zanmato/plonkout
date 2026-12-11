@@ -206,7 +206,7 @@ func (q *Queries) ListWorkoutExercises(ctx context.Context, workoutIds []uuid.UU
 }
 
 const listWorkoutSets = `-- name: ListWorkoutSets :many
-SELECT id, user_id, workout_exercise_id, position, type, weight, distance, reps, time, rpe, arm, notes, target_id, target_seq FROM workout_sets
+SELECT id, user_id, workout_exercise_id, position, type, weight, distance, reps, time, rpe, arm, notes, target_id, target_seq, done FROM workout_sets
 WHERE workout_exercise_id = ANY($1::uuid[])
 ORDER BY workout_exercise_id, position
 `
@@ -235,6 +235,7 @@ func (q *Queries) ListWorkoutSets(ctx context.Context, workoutExerciseIds []uuid
 			&i.Notes,
 			&i.TargetID,
 			&i.TargetSeq,
+			&i.Done,
 		); err != nil {
 			return nil, err
 		}

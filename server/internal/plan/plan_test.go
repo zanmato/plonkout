@@ -170,6 +170,8 @@ func TestStartSessionPrefillsTargetsAndCompares(t *testing.T) {
 	fill(&bench.Sets[1], 130, 5, 7)
 	fill(&bench.Sets[2], 130, 5, 7)
 	fill(&bench.Sets[3], 130, 3, 9)
+	// The last back-off set went to failure, without an RPE written down
+	bench.Sets[3].Type, bench.Sets[3].RPE = "failure", nil
 	fill(&side.Sets[0], 21.25, 5, 8)
 	fill(&side.Sets[1], plan.OffArmWeight(21.25, 82.5), 5, 7)
 	extra := int32(8)
@@ -201,6 +203,9 @@ func TestStartSessionPrefillsTargetsAndCompares(t *testing.T) {
 	}
 	if backOff.Met || backOff.Done != 3 {
 		t.Fatalf("one back-off set fell short of 5 reps: %+v", backOff)
+	}
+	if *backOff.TopRPE != 10 || *backOff.Sets[2].RPE != 10 {
+		t.Fatalf("a set to failure counts as RPE 10: %+v", backOff)
 	}
 	if len(c.Exercises[0].ExtraSets) != 1 {
 		t.Fatalf("the unprescribed set is extra work: %+v", c.Exercises[0].ExtraSets)
