@@ -13,10 +13,9 @@ import (
 )
 
 const createWorkout = `-- name: CreateWorkout :one
-INSERT INTO workouts (id, name, started, ended, notes, planned_session_id, legacy_id, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, coalesce($8::timestamptz, now()), coalesce($9::timestamptz, now()))
-ON CONFLICT (user_id, legacy_id) DO NOTHING
-RETURNING id, user_id, name, started, ended, notes, planned_session_id, revision, legacy_id, created_at, updated_at
+INSERT INTO workouts (id, name, started, ended, notes, planned_session_id)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, user_id, name, started, ended, notes, planned_session_id, revision, created_at, updated_at
 `
 
 type CreateWorkoutParams struct {
@@ -26,9 +25,6 @@ type CreateWorkoutParams struct {
 	Ended            *time.Time
 	Notes            string
 	PlannedSessionID *uuid.UUID
-	LegacyID         *int64
-	Created          *time.Time
-	Updated          *time.Time
 }
 
 func (q *Queries) CreateWorkout(ctx context.Context, arg CreateWorkoutParams) (Workout, error) {
@@ -39,9 +35,6 @@ func (q *Queries) CreateWorkout(ctx context.Context, arg CreateWorkoutParams) (W
 		arg.Ended,
 		arg.Notes,
 		arg.PlannedSessionID,
-		arg.LegacyID,
-		arg.Created,
-		arg.Updated,
 	)
 	var i Workout
 	err := row.Scan(
@@ -53,7 +46,6 @@ func (q *Queries) CreateWorkout(ctx context.Context, arg CreateWorkoutParams) (W
 		&i.Notes,
 		&i.PlannedSessionID,
 		&i.Revision,
-		&i.LegacyID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -111,7 +103,7 @@ func (q *Queries) ExerciseIDsByName(ctx context.Context, names []string) ([]Exer
 }
 
 const getWorkout = `-- name: GetWorkout :one
-SELECT id, user_id, name, started, ended, notes, planned_session_id, revision, legacy_id, created_at, updated_at FROM workouts WHERE id = $1
+SELECT id, user_id, name, started, ended, notes, planned_session_id, revision, created_at, updated_at FROM workouts WHERE id = $1
 `
 
 func (q *Queries) GetWorkout(ctx context.Context, id uuid.UUID) (Workout, error) {
@@ -126,7 +118,6 @@ func (q *Queries) GetWorkout(ctx context.Context, id uuid.UUID) (Workout, error)
 		&i.Notes,
 		&i.PlannedSessionID,
 		&i.Revision,
-		&i.LegacyID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -134,7 +125,7 @@ func (q *Queries) GetWorkout(ctx context.Context, id uuid.UUID) (Workout, error)
 }
 
 const latestWorkoutByName = `-- name: LatestWorkoutByName :one
-SELECT id, user_id, name, started, ended, notes, planned_session_id, revision, legacy_id, created_at, updated_at FROM workouts
+SELECT id, user_id, name, started, ended, notes, planned_session_id, revision, created_at, updated_at FROM workouts
 WHERE name = $1
   AND ($2::uuid IS NULL OR id <> $2)
 ORDER BY started DESC
@@ -158,7 +149,6 @@ func (q *Queries) LatestWorkoutByName(ctx context.Context, arg LatestWorkoutByNa
 		&i.Notes,
 		&i.PlannedSessionID,
 		&i.Revision,
-		&i.LegacyID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -249,7 +239,7 @@ func (q *Queries) ListWorkoutSets(ctx context.Context, workoutExerciseIds []uuid
 
 const listWorkouts = `-- name: ListWorkouts :many
 
-SELECT id, user_id, name, started, ended, notes, planned_session_id, revision, legacy_id, created_at, updated_at FROM workouts
+SELECT id, user_id, name, started, ended, notes, planned_session_id, revision, created_at, updated_at FROM workouts
 WHERE ($1::timestamptz IS NULL OR started >= $1)
   AND ($2::timestamptz IS NULL OR started < $2)
   AND ($3::text IS NULL OR EXISTS (
@@ -293,7 +283,6 @@ func (q *Queries) ListWorkouts(ctx context.Context, arg ListWorkoutsParams) ([]W
 			&i.Notes,
 			&i.PlannedSessionID,
 			&i.Revision,
-			&i.LegacyID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -342,7 +331,7 @@ const updateWorkout = `-- name: UpdateWorkout :one
 UPDATE workouts
 SET name = $3, started = $4, ended = $5, notes = $6, revision = revision + 1, updated_at = now()
 WHERE id = $1 AND revision = $2
-RETURNING id, user_id, name, started, ended, notes, planned_session_id, revision, legacy_id, created_at, updated_at
+RETURNING id, user_id, name, started, ended, notes, planned_session_id, revision, created_at, updated_at
 `
 
 type UpdateWorkoutParams struct {
@@ -374,7 +363,6 @@ func (q *Queries) UpdateWorkout(ctx context.Context, arg UpdateWorkoutParams) (W
 		&i.Notes,
 		&i.PlannedSessionID,
 		&i.Revision,
-		&i.LegacyID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

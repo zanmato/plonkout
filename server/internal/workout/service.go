@@ -84,16 +84,10 @@ func (s *Service) Create(ctx context.Context, in WorkoutInput) (Workout, error) 
 	return out, err
 }
 
-// CreateOptions are what an import or a planned session adds to a new workout.
+// CreateOptions are what a planned session adds to a new workout.
 type CreateOptions struct {
 	PlannedSessionID *uuid.UUID
-	LegacyID         *int64
-	Created          *time.Time
-	Updated          *time.Time
 }
-
-// ErrAlreadyImported is returned by CreateInTx for a legacy id that exists.
-var ErrAlreadyImported = errors.New("already imported")
 
 // CreateInTx stores a new workout inside the caller's transaction.
 func CreateInTx(ctx context.Context, tx pgx.Tx, in WorkoutInput, opts CreateOptions) (Workout, error) {
@@ -109,14 +103,8 @@ func CreateInTx(ctx context.Context, tx pgx.Tx, in WorkoutInput, opts CreateOpti
 		Ended:            in.Ended,
 		Notes:            in.Notes,
 		PlannedSessionID: opts.PlannedSessionID,
-		LegacyID:         opts.LegacyID,
-		Created:          opts.Created,
-		Updated:          opts.Updated,
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		// ON CONFLICT on the legacy id did nothing.
-		return Workout{}, ErrAlreadyImported
-	} else if err != nil {
+	if err != nil {
 		return Workout{}, err
 	}
 	exercises, err := writeExercises(ctx, q, row.ID, in.Exercises)

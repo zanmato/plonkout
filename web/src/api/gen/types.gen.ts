@@ -345,12 +345,6 @@ export type ExerciseSummary = {
     volume: number;
 };
 
-export type Export = {
-    exportDate?: string;
-    version?: string;
-    workouts: Array<unknown>;
-};
-
 export type FinishWithName = {
     ceremony: string;
     /**
@@ -827,15 +821,6 @@ export type RepRecord = {
     reps: number;
     weight: number;
     workoutId: string;
-};
-
-export type Result = {
-    exercisesCreated: number;
-    imported: number;
-    /**
-     * Workouts imported before, recognized by their old id.
-     */
-    skipped: number;
 };
 
 export type SearchResult = {
@@ -2690,39 +2675,6 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
-
-export type ImportLegacyExportData = {
-    body: Export;
-    path?: never;
-    query?: never;
-    url: '/api/import/legacy';
-};
-
-export type ImportLegacyExportErrors = {
-    /**
-     * Unauthorized
-     */
-    401: Problem;
-    /**
-     * Unprocessable Entity
-     */
-    422: Problem;
-    /**
-     * Internal Server Error
-     */
-    500: Problem;
-};
-
-export type ImportLegacyExportError = ImportLegacyExportErrors[keyof ImportLegacyExportErrors];
-
-export type ImportLegacyExportResponses = {
-    /**
-     * OK
-     */
-    200: Result;
-};
-
-export type ImportLegacyExportResponse = ImportLegacyExportResponses[keyof ImportLegacyExportResponses];
 
 export type GetNutritionGoalData = {
     body?: never;

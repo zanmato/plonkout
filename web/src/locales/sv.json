@@ -209,11 +209,7 @@
       "clearConfirm": "Är du säker på att du vill rensa all data? Detta kommer att ta bort alla träningspass, övningar och inställningar. Detta kan inte ångras.",
       "clearFinalWarning": "Detta är din sista varning. All data kommer att tas bort permanent. Är du absolut säker?",
       "clearSuccess": "All data har rensats. Appen kommer nu att laddas om.",
-      "clearError": "Fel vid rensning av data. Vänligen försök igen.",
-      "import": "Importera från den gamla appen",
-      "importDescription": "Lägg till träningspassen från en fil exporterad från den gamla appen",
-      "importSuccess": "{imported} träningspass importerade, {skipped} fanns redan, {exercisesCreated} nya övningar",
-      "importError": "Fel vid import av filen. Kontrollera att det är en export från den gamla appen."
+      "clearError": "Fel vid rensning av data. Vänligen försök igen."
     },
     "loadError": "Fel vid laddning av inställningar",
     "compareScope": {

@@ -34,9 +34,8 @@ WHERE workout_exercise_id = ANY(sqlc.arg(workout_exercise_ids)::uuid[])
 ORDER BY workout_exercise_id, position;
 
 -- name: CreateWorkout :one
-INSERT INTO workouts (id, name, started, ended, notes, planned_session_id, legacy_id, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, coalesce(sqlc.narg(created)::timestamptz, now()), coalesce(sqlc.narg(updated)::timestamptz, now()))
-ON CONFLICT (user_id, legacy_id) DO NOTHING
+INSERT INTO workouts (id, name, started, ended, notes, planned_session_id)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: UpdateWorkout :one

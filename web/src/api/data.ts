@@ -19,7 +19,7 @@ import type {
   WorkoutSummary,
   WorkoutTemplate,
 } from "@/types/domain";
-import type { Result, Template, Workout as ApiWorkout } from "./gen/types.gen";
+import type { Template, Workout as ApiWorkout } from "./gen/types.gen";
 import { ApiError, unwrap } from "./index";
 
 function iso(date: Date | string): string {
@@ -311,12 +311,7 @@ export function clearSettingsCache(): void {
   settings = null;
 }
 
-// Import and export
-
-/** Imports the file the local only app exported. */
-export function importLegacyExport(file: unknown): Promise<Result> {
-  return unwrap(sdk.importLegacyExport({ body: file as Parameters<typeof sdk.importLegacyExport>[0]["body"] }));
-}
+// Export
 
 /** Everything in the account, for a backup file. */
 export async function exportAll() {

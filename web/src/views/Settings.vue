@@ -189,34 +189,6 @@
                 </div>
               </div>
             </NeoButton>
-
-            <NeoButton
-              variant="secondary"
-              full-width
-              class="text-left"
-              :disabled="importing"
-              @click="importInput?.click()"
-            >
-              <template #icon>
-                <span class="material-icons">upload</span>
-              </template>
-              <div class="flex flex-col">
-                <div class="font-medium">
-                  {{ t("settings.dataManagement.import") }}
-                </div>
-                <div class="text-sm text-gray-600 dark:text-gray-400">
-                  {{ t("settings.dataManagement.importDescription") }}
-                </div>
-              </div>
-            </NeoButton>
-            <input
-              ref="importInput"
-              type="file"
-              accept="application/json,.json"
-              class="hidden"
-              data-testid="import-file-input"
-              @change="importData"
-            />
           </div>
         </div>
       </NeoPanel>
@@ -225,14 +197,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, useTemplateRef } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
 import {
   getSetting,
   saveSetting,
   exportAll,
-  importLegacyExport,
 } from "@/api/data";
 import { getLocalPref, setLocalPref, type Theme } from "@/utils/localPrefs";
 import { useToast } from "@/composables/useToast";
@@ -251,7 +222,7 @@ import {
 } from "@/composables/useExerciseHistory";
 
 const { locale, t } = useI18n();
-const { showSuccess, showError } = useToast();
+const { showError } = useToast();
 
 // Set page title
 useHead({
@@ -268,8 +239,6 @@ const weekStart = ref<WeekStart>("monday");
 const rest = useRestTimer();
 const restSeconds = ref(DEFAULT_REST_SECONDS);
 const restOptions = REST_PRESETS.map((value) => ({ value, label: formatRest(value) }));
-const importing = ref(false);
-const importInput = useTemplateRef<HTMLInputElement>("importInput");
 const storageUsed = ref("");
 
 // Options for Select and SelectButton components
@@ -401,28 +370,6 @@ async function exportData() {
   } catch (error) {
     console.error(t("settings.dataManagement.exportError"), error);
     showError(t("settings.dataManagement.exportError"));
-  }
-}
-
-/**
- * Import a JSON file exported by the old local only app
- */
-async function importData(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-
-  importing.value = true;
-  try {
-    const result = await importLegacyExport(JSON.parse(await file.text()));
-    showSuccess(t("settings.dataManagement.importSuccess", { ...result }));
-  } catch (error) {
-    console.error(t("settings.dataManagement.importError"), error);
-    showError(t("settings.dataManagement.importError"));
-  } finally {
-    importing.value = false;
-    // Let the same file be picked again
-    input.value = "";
   }
 }
 

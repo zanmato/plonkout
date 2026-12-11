@@ -73,10 +73,6 @@ claude mcp add --transport http plonkout https://plonkout.example/mcp
 
 Sign in with your passkey when asked and approve the connection. Then ask it to design a plan, or use the `design_plan` and `weekly_review` prompts. Connected apps are listed, and can be disconnected, under Settings.
 
-## Moving from the local only version
-
-Export your data in the old app (Settings, Export data), sign up here and import the file under Settings. Importing the same file twice skips what is already there.
-
 ## License
 
 This project is open source and available under the [MIT License](LICENSE).

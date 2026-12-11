@@ -16,7 +16,6 @@ import type {
   PlannedExercise,
   Problem,
   QueueEntry,
-  Result,
   Session,
   Target,
   TargetComparison,
@@ -735,27 +734,6 @@ export const handlers: HttpHandler[] = [
     if (known[key] && !known[key].includes(body.value)) return invalid([`${key} takes one of ${known[key].join(", ")}`]);
     state.settings[key] = clone(body.value);
     return noContent();
-  }),
-
-  // Import of the local only app's export: every workout becomes a new one.
-
-  http.post(url("/import/legacy"), async ({ request }) => {
-    const body = await readBody(request);
-    if (!Array.isArray(body.workouts)) return invalid(["body.workouts is required"]);
-    const before = state.exercises.length;
-    for (const legacy of body.workouts as WorkoutSeed[]) {
-      const exercises = (legacy.exercises ?? []).map((exercise) => {
-        if (!findExerciseByName(exercise.name)) state.exercises.push(toExercise({ ...exercise, id: undefined }));
-        return { ...exercise, exerciseId: undefined };
-      });
-      state.workouts.push(toWorkout({ ...legacy, id: undefined, revision: 1, exercises }));
-    }
-    const result: Result = {
-      imported: body.workouts.length,
-      skipped: 0,
-      exercisesCreated: state.exercises.length - before,
-    };
-    return HttpResponse.json(result);
   }),
 
   // Plans

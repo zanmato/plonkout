@@ -18,7 +18,6 @@ import (
 	"github.com/zanmato/plonkout/server/internal/diary"
 	"github.com/zanmato/plonkout/server/internal/exercise"
 	"github.com/zanmato/plonkout/server/internal/food"
-	"github.com/zanmato/plonkout/server/internal/importer"
 	"github.com/zanmato/plonkout/server/internal/mcpserver"
 	"github.com/zanmato/plonkout/server/internal/oauth"
 	"github.com/zanmato/plonkout/server/internal/overview"
@@ -108,7 +107,6 @@ func New(deps Deps) (*Server, error) {
 	workout.Register(reg, workout.NewService(deps.Pool))
 	template.Register(reg, template.NewService(deps.Pool))
 	setting.Register(reg, setting.NewService(deps.Pool))
-	importer.Register(reg, importer.NewService(deps.Pool))
 	plans := plan.NewService(deps.Pool)
 	plan.Register(reg, plans)
 	foods := food.NewService(deps.Pool)

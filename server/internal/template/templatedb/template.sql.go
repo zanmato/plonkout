@@ -13,7 +13,7 @@ import (
 )
 
 const createTemplate = `-- name: CreateTemplate :one
-INSERT INTO templates (name, doc) VALUES ($1, $2) RETURNING id, user_id, name, doc, legacy_id, created_at, updated_at
+INSERT INTO templates (name, doc) VALUES ($1, $2) RETURNING id, user_id, name, doc, created_at, updated_at
 `
 
 type CreateTemplateParams struct {
@@ -29,7 +29,6 @@ func (q *Queries) CreateTemplate(ctx context.Context, arg CreateTemplateParams) 
 		&i.UserID,
 		&i.Name,
 		&i.Doc,
-		&i.LegacyID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -49,7 +48,7 @@ func (q *Queries) DeleteTemplate(ctx context.Context, id uuid.UUID) (int64, erro
 }
 
 const getTemplate = `-- name: GetTemplate :one
-SELECT id, user_id, name, doc, legacy_id, created_at, updated_at FROM templates WHERE id = $1
+SELECT id, user_id, name, doc, created_at, updated_at FROM templates WHERE id = $1
 `
 
 func (q *Queries) GetTemplate(ctx context.Context, id uuid.UUID) (Template, error) {
@@ -60,7 +59,6 @@ func (q *Queries) GetTemplate(ctx context.Context, id uuid.UUID) (Template, erro
 		&i.UserID,
 		&i.Name,
 		&i.Doc,
-		&i.LegacyID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -68,7 +66,7 @@ func (q *Queries) GetTemplate(ctx context.Context, id uuid.UUID) (Template, erro
 }
 
 const listTemplates = `-- name: ListTemplates :many
-SELECT id, user_id, name, doc, legacy_id, created_at, updated_at FROM templates ORDER BY created_at DESC
+SELECT id, user_id, name, doc, created_at, updated_at FROM templates ORDER BY created_at DESC
 `
 
 func (q *Queries) ListTemplates(ctx context.Context) ([]Template, error) {
@@ -85,7 +83,6 @@ func (q *Queries) ListTemplates(ctx context.Context) ([]Template, error) {
 			&i.UserID,
 			&i.Name,
 			&i.Doc,
-			&i.LegacyID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -100,7 +97,7 @@ func (q *Queries) ListTemplates(ctx context.Context) ([]Template, error) {
 }
 
 const updateTemplate = `-- name: UpdateTemplate :one
-UPDATE templates SET name = $2, doc = $3, updated_at = now() WHERE id = $1 RETURNING id, user_id, name, doc, legacy_id, created_at, updated_at
+UPDATE templates SET name = $2, doc = $3, updated_at = now() WHERE id = $1 RETURNING id, user_id, name, doc, created_at, updated_at
 `
 
 type UpdateTemplateParams struct {
@@ -117,7 +114,6 @@ func (q *Queries) UpdateTemplate(ctx context.Context, arg UpdateTemplateParams) 
 		&i.UserID,
 		&i.Name,
 		&i.Doc,
-		&i.LegacyID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

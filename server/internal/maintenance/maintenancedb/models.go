@@ -308,7 +308,6 @@ type Template struct {
 	UserID    uuid.UUID
 	Name      string
 	Doc       json.RawMessage
-	LegacyID  *int64
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -322,7 +321,6 @@ type Workout struct {
 	Notes            string
 	PlannedSessionID *uuid.UUID
 	Revision         int32
-	LegacyID         *int64
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
