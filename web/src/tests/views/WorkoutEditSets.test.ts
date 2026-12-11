@@ -99,7 +99,8 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
       vi.useRealTimers();
     }
     expect(sets()[1].type).toBe("failure");
-    expect(sets()[1].rpe).toBe(10);
+    // RPE 10 is hinted, not written down
+    expect(sets()[1].rpe).toBeNull();
     expect(document.querySelector('[data-testid="set-type-sheet"]')).toBeNull();
     expect(badges()).toEqual(["1", "F"]);
 
@@ -109,6 +110,76 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
     await flushPromises();
     expect(badges()).toEqual(["W1", "1", "F", "D"]);
     expect(wrapper.text()).toContain(`${34 * 3 * 2 + 20 * 8} kg`);
+  });
+
+  it("clears an RPE 10 of a set that no longer goes to failure", async () => {
+    await open();
+    Object.assign(sets()[1], { type: "failure", rpe: 10 });
+    wrapper.vm.setTypePicker = { exerciseIndex: 0, setIndex: 1 };
+    await flushPromises();
+    (document.querySelector('[data-testid="set-type-regular"]') as HTMLElement).click();
+    await flushPromises();
+    expect([sets()[1].type, sets()[1].rpe]).toEqual(["regular", null]);
+  });
+
+  it("takes back the rest when the set that started it is undone", async () => {
+    await open();
+    const rest = useRestTimer();
+    const done = () => wrapper.findAll('[data-testid="set-done"]');
+    await done()[0]!.trigger("click");
+    await done()[1]!.trigger("click");
+    // Undoing the first set leaves the second one's rest
+    await done()[0]!.trigger("click");
+    expect(rest.active.value).toBe(true);
+    await done()[1]!.trigger("click");
+    expect(rest.active.value).toBe(false);
+  });
+
+  it("gives drop sets no record stars", async () => {
+    await open();
+    sets().push({ ...sets()[1], type: "drop", weight: 50, reps: 3 });
+    await flushPromises();
+    const editors = wrapper.findAllComponents({ name: "StrengthSetEditor" });
+    expect(editors[0]!.props("isWeightRecord")).toBe(true);
+    expect(editors[2]!.props("isWeightRecord")).toBe(false);
+    expect(editors[2]!.props("isRepRecord")).toBe(false);
+  });
+
+  it("warms both arms up to the lighter arm of a single arm exercise", async () => {
+    backend.seed({
+      workouts: [
+        {
+          name: "Side",
+          started: new Date("2026-12-10T17:00:00Z"),
+          exercises: [
+            {
+              name: "Side Pressure",
+              singleArm: true,
+              sets: [
+                { weight: 30, reps: 3, arm: "right" },
+                { weight: 25, reps: 3, arm: "left" },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const id = backend.workouts.find((w) => w.name === "Side")!.id;
+    wrapper = mount(WorkoutEdit, { props: { id }, attachTo: document.body, global: { stubs: { ExerciseSelector: true } } });
+    await flushPromises();
+    // The rest sheet's next set names the arm once
+    expect(wrapper.vm.nextSetLabel(wrapper.vm.workout.exercises[0], 0)).toBe("Set 1 · Left");
+    await wrapper.find('[data-testid="warmup-chip-0"]').trigger("click");
+    await flushPromises();
+    expect(document.body.textContent).toContain("Warm up to 25 kg");
+    expect(document.querySelector('[data-testid="warmup-step"]')!.textContent).toContain("both arms");
+    (document.querySelector('[data-testid="warmup-count-6"]') as HTMLElement).click();
+    await flushPromises();
+    (document.querySelector('[data-testid="warmup-log-all"]') as HTMLElement).click();
+    await flushPromises();
+    const warmups = sets().filter((s: any) => s.type === "warmup");
+    expect(warmups.every((s: any) => s.arm === "both")).toBe(true);
+    expect(Math.max(...warmups.map((s: any) => s.weight))).toBeLessThan(25);
   });
 
   it("logs a warm up ramp before the working sets and folds it", async () => {

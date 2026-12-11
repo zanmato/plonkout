@@ -147,13 +147,27 @@ describe("StrengthSetEditor.vue ticking off and set types", () => {
     vi.useRealTimers();
   });
 
-  it("offers Done on a set without a target", async () => {
-    const wrapper = createWrapper({});
+  it("offers Done on a set without a target once something is logged", async () => {
+    const empty = createWrapper({});
+    expect(empty.find('[data-testid="set-done"]').attributes("disabled")).toBeDefined();
+
+    const wrapper = createWrapper({ set: emptySet({ weight: 20, reps: 8 }) });
     const button = wrapper.find('[data-testid="set-done"]');
     expect(button.text()).toContain("Done");
     expect(button.attributes("aria-pressed")).toBe("false");
+    expect(button.attributes("disabled")).toBeUndefined();
     await button.trigger("click");
     expect(wrapper.emitted("toggleDone")).toHaveLength(1);
+  });
+
+  it("opens the set types from the keyboard", async () => {
+    const wrapper = createWrapper({});
+    const badge = wrapper.find('[data-testid="set-badge"]');
+    expect(badge.attributes("aria-haspopup")).toBe("dialog");
+    await badge.trigger("keydown", { key: "ContextMenu" });
+    await badge.trigger("keydown", { key: "F10", shiftKey: true });
+    await badge.trigger("keydown", { key: "F10" });
+    expect(wrapper.emitted("pickSetType")).toHaveLength(2);
   });
 
   it("flips warm up on a tap and opens the set types on a long press", async () => {

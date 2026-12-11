@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import { backend } from "../mocks/backend";
-import { formatRest, loadRestSettings, useRestTimer } from "@/composables/useRestTimer";
+import { API } from "../helpers/msw";
+import { formatRest, loadRestSettings, setRestUser, useRestTimer } from "@/composables/useRestTimer";
 
 describe("useRestTimer", () => {
   beforeEach(() => {
@@ -37,6 +38,8 @@ describe("useRestTimer", () => {
     rest.start("Bench Press", "", 60);
     rest.adjust(15);
     expect(rest.remaining.value).toBe(75);
+    // The length stays, only the time left changes
+    expect(rest.state.total).toBe(60);
     rest.adjust(-15);
     rest.adjust(-15);
     expect(rest.remaining.value).toBe(45);
@@ -97,6 +100,57 @@ describe("useRestTimer", () => {
     expect(rest.restFor("Bench Press")).toBe(180);
     expect(rest.restFor("Plank")).toBe(120);
     expect(backend.settings.restByExercise).toEqual({ "Bench Press": 180 });
+  });
+
+  it("belongs to the user who started it", () => {
+    const rest = useRestTimer();
+    setRestUser("u1");
+    rest.start("Bench Press", "", 60);
+    expect(JSON.parse(localStorage.getItem("plonkout.rest")!).userId).toBe("u1");
+    setRestUser("u1");
+    expect(rest.active.value).toBe(true);
+    // Another user signing in on the device does not get it
+    setRestUser("u2");
+    expect(rest.active.value).toBe(false);
+
+    setRestUser("u2");
+    rest.start("Bench Press", "", 60);
+    // Signed out, e.g. a 401 back to the welcome page
+    setRestUser(null);
+    expect(rest.active.value).toBe(false);
+    expect(localStorage.getItem("plonkout.rest")).toBeNull();
+  });
+
+  it("drops a stored rest of another user after a reload", async () => {
+    localStorage.setItem(
+      "plonkout.rest",
+      JSON.stringify({ endsAt: Date.now() + 60_000, total: 60, exercise: "Plank", next: "", userId: "u1" }),
+    );
+    vi.resetModules();
+    const fresh = await import("@/composables/useRestTimer");
+    expect(fresh.useRestTimer().active.value).toBe(true);
+    fresh.setRestUser("u2");
+    expect(fresh.useRestTimer().active.value).toBe(false);
+  });
+
+  it("announces the end of a rest kept over a reload", async () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
+    backend.seed({ settings: { restNotify: true } });
+    localStorage.setItem(
+      "plonkout.rest",
+      JSON.stringify({ endsAt: Date.now() + 30_000, total: 60, exercise: "Plank", next: "", userId: "u1" }),
+    );
+    vi.resetModules();
+    // The reloaded app's API client points at the fake server again
+    (await import("@/api/gen/client.gen")).client.setConfig({ baseUrl: API });
+    const fresh = await import("@/composables/useRestTimer");
+    fresh.setRestUser("u1");
+    vi.advanceTimersByTime(30_000);
+    await flushPromises();
+    expect(fresh.useRestTimer().active.value).toBe(false);
+    expect(vibrate).toHaveBeenCalled();
+    fresh.resetRestTimer();
   });
 
   it("writes m:ss", () => {

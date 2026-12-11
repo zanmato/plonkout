@@ -54,6 +54,8 @@ describe("warm up ramp", () => {
       [70, 70, 4],
       [85, 85, 2],
     ]);
+    // Never as heavy as the working set, 0.92 of 25 would round to it
+    expect(warmupSteps(25, 6, 2.5).at(-1)!.weight).toBe(22.5);
     // Six steps, never below one increment
     const six = warmupSteps(4, 6, 1);
     expect(six).toHaveLength(6);

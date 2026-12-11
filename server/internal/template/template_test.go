@@ -18,13 +18,16 @@ func TestTemplatesAndSettings(t *testing.T) {
 		"exercises": []map[string]any{{
 			"name": "Wrist Curl", "muscleGroup": "Forearm", "type": "strength", "displayType": "reps",
 			"singleArm": true, "intensity": "light",
-			"sets": []map[string]any{{"type": "regular", "weight": nil, "distance": nil, "reps": nil, "time": "", "rpe": nil, "arm": "right", "notes": ""}},
+			"sets": []map[string]any{{"type": "regular", "weight": nil, "distance": nil, "reps": nil, "time": "", "rpe": nil, "arm": "right", "notes": "", "done": true}},
 		}},
 	}
 	var created template.Template
 	h.Expect(h.Do(http.MethodPost, "/templates", body, u.Session), http.StatusCreated).Decode(t, &created)
 	if len(created.Exercises) != 1 || created.Exercises[0].Sets[0].Arm != "right" {
 		t.Fatalf("unexpected template %+v", created)
+	}
+	if created.Exercises[0].Sets[0].Done {
+		t.Fatal("a template's sets are never done")
 	}
 
 	body["name"] = "Arm day B"

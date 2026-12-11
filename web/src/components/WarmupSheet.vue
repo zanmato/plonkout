@@ -31,7 +31,10 @@
         >
           <span class="w-9 h-9 shrink-0 border-2 border-nb-border rounded-full flex items-center justify-center text-sm font-bold bg-orange-500 text-white">W</span>
           <span class="w-12 text-sm font-semibold opacity-70">{{ Math.round(step.share * 100) }}%</span>
-          <span class="flex-1 font-bold">{{ step.weight }} {{ weightUnit }} × {{ step.reps }}</span>
+          <span class="flex-1 min-w-0">
+            <span class="block font-bold">{{ step.weight }} {{ weightUnit }} × {{ step.reps }}</span>
+            <span v-if="bothArms" class="block text-xs opacity-70">{{ t("warmup.bothArms") }}</span>
+          </span>
           <button
             type="button"
             :class="[
@@ -77,6 +80,8 @@ const props = defineProps<{
   sets: WorkoutSet[];
   /** Steps to start with, e.g. as many as were logged last time */
   initialCount: number;
+  /** A single arm exercise warms up both arms at once */
+  bothArms?: boolean;
 }>();
 const emit = defineEmits<{
   (e: "close"): void;

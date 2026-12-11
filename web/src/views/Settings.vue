@@ -142,6 +142,7 @@
               @change="rest.setNotify(($event.target as HTMLInputElement).checked)"
             />
           </label>
+          <p class="text-xs opacity-70 text-black dark:text-white" data-testid="rest-notify-hint">{{ t("rest.notifyHint") }}</p>
         </div>
 
         <!-- Data Management -->

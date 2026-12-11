@@ -19,11 +19,12 @@
         v-if="trackDone"
         type="button"
         :class="[
-          'shrink-0 inline-flex items-center gap-1 border-2 border-nb-border rounded-md px-2 py-0.5 text-xs font-bold shadow-brutal-sm transition-all duration-200 hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 active:shadow-none active:translate-x-0.5 active:translate-y-0.5',
+          'shrink-0 inline-flex items-center gap-1 border-2 border-nb-border rounded-md px-2 py-0.5 text-xs font-bold shadow-brutal-sm transition-all duration-200 disabled:opacity-50 disabled:pointer-events-none hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 active:shadow-none active:translate-x-0.5 active:translate-y-0.5',
           set.done ? 'bg-green-500 text-white' : 'bg-purple-300 text-black',
         ]"
         :aria-label="set.done ? t('set.markNotDone') : target ? t('set.fillAsPlanned') : t('set.markDone')"
         :aria-pressed="Boolean(set.done)"
+        :disabled="!set.done && !target && !hasLogged"
         :data-testid="target && !set.done ? 'as-planned' : 'set-done'"
         @click="tickOff"
       >
@@ -41,7 +42,9 @@
           SET_TYPE_CLASS[set.type] ?? SET_TYPE_CLASS.regular,
         ]"
         :aria-label="t('setType.badge', { set: setNumber })"
+        aria-haspopup="dialog"
         data-testid="set-badge"
+        @keydown="badgeKey"
         @pointerdown="pressStart"
         @pointerup="pressEnd"
         @pointerleave="pressCancel"
@@ -445,6 +448,23 @@ function pressCancel() {
   if (pressTimer) clearTimeout(pressTimer);
   pressTimer = null;
 }
+
+// The keyboard's way to the set type list, like a context menu
+function badgeKey(event: KeyboardEvent) {
+  if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+    event.preventDefault();
+    emit("pickSetType");
+  }
+}
+
+// Something is logged, so a set without a target can be ticked off
+const hasLogged = computed(
+  () =>
+    !isEmpty(props.set.weight) ||
+    !isEmpty(props.set.reps) ||
+    Boolean(props.set.time) ||
+    !isEmpty(props.set.rpe),
+);
 
 function badgeClick() {
   // The click that ends a long press is not a tap

@@ -555,7 +555,8 @@
     "over": "Vilan är slut",
     "overBody": "Dags för nästa set {exercise}",
     "settingsTitle": "Vilotimer",
-    "settingsDescription": "Hur länge du vilar mellan seten, om inte övningen har en egen tid."
+    "settingsDescription": "Hur länge du vilar mellan seten, om inte övningen har en egen tid.",
+    "notifyHint": "Larmet kommer bara när appen är öppen. Är telefonen låst stämmer nedräkningen när du kommer tillbaka."
   },
   "hold": {
     "start": "Starta hållning",
@@ -570,7 +571,8 @@
     "remove": "Ta bort uppvärmningsset",
     "logAll": "Logga alla som uppvärmningsset",
     "count": "{n} uppvärmningsset | {n} uppvärmningsset",
-    "range": "{low} till {high} {unit}"
+    "range": "{low} till {high} {unit}",
+    "bothArms": "båda armarna"
   },
   "log": {
     "thisWeek": "Den här veckan",

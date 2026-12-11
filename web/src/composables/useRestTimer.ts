@@ -22,9 +22,14 @@ export interface RestState {
   exercise: string;
   /** What comes next, e.g. "Top set · 34 kg × 3" */
   next: string;
+  /** The user resting, so another user signing in on the device does not see it */
+  userId: string | null;
 }
 
-const idle = (): RestState => ({ endsAt: null, total: 0, exercise: "", next: "" });
+const idle = (): RestState => ({ endsAt: null, total: 0, exercise: "", next: "", userId: null });
+
+// The signed in user, set by useAuth. Undefined until it is known.
+let currentUser: string | null | undefined;
 
 function load(): RestState {
   try {
@@ -90,8 +95,24 @@ export function loadRestSettings(): Promise<void> {
 /** Forgets the loaded settings and any rest, e.g. on sign out */
 export function resetRestTimer(): void {
   settingsLoaded = null;
+  currentUser = undefined;
   Object.assign(settings, { defaultSeconds: DEFAULT_REST_SECONDS, byExercise: {}, autoStart: true, notify: false });
   stop();
+}
+
+/**
+ * Tells the timer who is signed in. A rest of another user, or any rest once
+ * nobody is, is dropped. A rest kept over a reload loads the settings, which
+ * say whether its end is announced.
+ */
+export function setRestUser(userId: string | null): void {
+  if (currentUser !== undefined && currentUser !== userId) {
+    settingsLoaded = null;
+    Object.assign(settings, { defaultSeconds: DEFAULT_REST_SECONDS, byExercise: {}, autoStart: true, notify: false });
+  }
+  currentUser = userId;
+  if (state.endsAt !== null && (userId === null || state.userId !== userId)) stop();
+  if (userId !== null && state.endsAt !== null) void loadRestSettings();
 }
 
 function stop(): void {
@@ -120,9 +141,13 @@ function finish(): void {
   const exercise = state.exercise;
   stop();
   // Coming back long after rest ended is no time to buzz
-  if (late || !settings.notify) return;
-  navigator.vibrate?.([200, 100, 200]);
-  void notify(exercise);
+  if (late) return;
+  // After a reload the settings may not be loaded yet
+  void loadRestSettings().then(() => {
+    if (!settings.notify) return;
+    navigator.vibrate?.([200, 100, 200]);
+    void notify(exercise);
+  });
 }
 
 async function notify(exercise: string): Promise<void> {
@@ -178,16 +203,24 @@ export function useRestTimer() {
 
   /** Starts resting after a set of an exercise */
   function start(exercise: string, next = "", seconds = restFor(exercise)): void {
-    Object.assign(state, { endsAt: Date.now() + seconds * 1000, total: seconds, exercise, next });
+    Object.assign(state, {
+      endsAt: Date.now() + seconds * 1000,
+      total: seconds,
+      exercise,
+      next,
+      userId: currentUser ?? null,
+    });
     persist();
     schedule();
   }
 
-  /** Adds or takes seconds off the rest, ending it at zero */
+  /**
+   * Adds or takes seconds off the time left, ending rest at zero. The rest
+   * length stays, so the progress moves with it.
+   */
   function adjust(seconds: number): void {
     if (state.endsAt === null) return;
     state.endsAt += seconds * 1000;
-    state.total = Math.max(1, state.total + seconds);
     if (state.endsAt <= Date.now()) {
       stop();
       return;

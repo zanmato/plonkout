@@ -112,9 +112,16 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 }
 
 func encode(in TemplateInput) ([]byte, error) {
-	exercises := in.Exercises
-	if exercises == nil {
-		exercises = []workout.WorkoutExercise{}
+	exercises := make([]workout.WorkoutExercise, len(in.Exercises))
+	for i, exercise := range in.Exercises {
+		// A template is a plan for later, none of its sets were done yet
+		sets := make([]workout.WorkoutSet, len(exercise.Sets))
+		for j, set := range exercise.Sets {
+			set.Done = false
+			sets[j] = set
+		}
+		exercise.Sets = sets
+		exercises[i] = exercise
 	}
 	return json.Marshal(document{Notes: in.Notes, Exercises: exercises})
 }

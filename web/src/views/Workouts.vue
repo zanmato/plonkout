@@ -209,15 +209,17 @@ function getTemplateSummary(template: WorkoutTemplate): string {
   }, 0);
 
   if (template.exercises.length === 1) {
-    return t("templates.summary.singleExercise", {
+    return t(
+      "templates.summary.singleExercise",
+      { totalSets, exerciseName: template.exercises[0]!.name },
       totalSets,
-      exerciseName: template.exercises[0]!.name,
-    });
+    );
   } else {
-    return t("templates.summary.multipleExercises", {
+    return t(
+      "templates.summary.multipleExercises",
+      { totalSets, exerciseCount: template.exercises.length },
       totalSets,
-      exerciseCount: template.exercises.length,
-    });
+    );
   }
 }
 

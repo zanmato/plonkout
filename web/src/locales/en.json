@@ -33,8 +33,8 @@
     "summary": {
       "timed": "{amount} of {exerciseName}",
       "noExercises": "No exercises",
-      "singleExercise": "{totalSets} sets of {exerciseName}",
-      "multipleExercises": "{totalSets} sets of {exerciseCount} exercises"
+      "singleExercise": "{totalSets} set of {exerciseName} | {totalSets} sets of {exerciseName}",
+      "multipleExercises": "{totalSets} set of {exerciseCount} exercises | {totalSets} sets of {exerciseCount} exercises"
     }
   },
   "exercise": {
@@ -268,8 +268,8 @@
     "deleteSuccess": "Template deleted successfully",
     "deleteError": "Error deleting template",
     "summary": {
-      "singleExercise": "{totalSets} sets of {exerciseName}",
-      "multipleExercises": "{totalSets} sets of {exerciseCount} exercises"
+      "singleExercise": "{totalSets} set of {exerciseName} | {totalSets} sets of {exerciseName}",
+      "multipleExercises": "{totalSets} set of {exerciseCount} exercises | {totalSets} sets of {exerciseCount} exercises"
     }
   },
   "tabs": {
@@ -560,7 +560,8 @@
     "over": "Rest is over",
     "overBody": "Time for the next set of {exercise}",
     "settingsTitle": "Rest timer",
-    "settingsDescription": "How long to rest between sets, unless an exercise has a length of its own."
+    "settingsDescription": "How long to rest between sets, unless an exercise has a length of its own.",
+    "notifyHint": "The alert only comes while the app is open. With the phone locked, the countdown is right when you come back."
   },
   "hold": {
     "start": "Start hold",
@@ -575,7 +576,8 @@
     "remove": "Remove warm up set",
     "logAll": "Log all as warm up sets",
     "count": "{n} warm up | {n} warm ups",
-    "range": "{low} to {high} {unit}"
+    "range": "{low} to {high} {unit}",
+    "bothArms": "both arms"
   },
   "log": {
     "thisWeek": "This week",

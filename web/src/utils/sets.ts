@@ -86,14 +86,17 @@ export interface WarmupStep {
 
 /**
  * The warm up steps up to a working weight, each rounded to the increment
- * the exercise is loaded in and never below one increment.
+ * the exercise is loaded in, below the working weight and never below one
+ * increment.
  */
 export function warmupSteps(workingWeight: number, count: number, increment: number): WarmupStep[] {
   const ramp = RAMPS[count] ?? RAMPS[4]!;
   return ramp.map(([share, reps]) => {
     const rounded = Math.round((workingWeight * share) / increment) * increment;
+    // A warm up stays under the working weight, at least one step below it
+    const capped = Math.min(rounded, workingWeight - increment);
     // Rounded to the increment's own decimals, so 2.5 steps stay exact
-    const weight = Math.max(increment, Number(rounded.toFixed(2)));
+    const weight = Math.max(increment, Number(capped.toFixed(2)));
     return { share, weight, reps };
   });
 }
