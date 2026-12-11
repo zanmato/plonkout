@@ -224,58 +224,100 @@ describe("StrengthSetEditor.vue ticking off and set types", () => {
 describe("StrengthSetEditor.vue confetti for a record", () => {
   afterEach(() => {
     confetti.mockClear();
+    vi.useRealTimers();
   });
 
-  const typeWeight = async (wrapper: ReturnType<typeof createWrapper>, weight: number) => {
-    const input = wrapper.find('input[type="number"]');
-    (input.element as HTMLInputElement).value = String(weight);
+  /** Types into the weight or reps field, as the parent then updates the set */
+  const type = async (wrapper: ReturnType<typeof createWrapper>, field: "weight" | "reps", value: number | null) => {
+    const input = wrapper.findAll('input[type="number"]')[field === "weight" ? 0 : 1]!;
+    (input.element as HTMLInputElement).value = value === null ? "" : String(value);
     await input.trigger("input");
+    await wrapper.setProps({ set: { ...wrapper.props("set"), [field]: value } });
+  };
+  const settle = async () => {
+    vi.advanceTimersByTime(600);
+    await flushPromises();
   };
 
-  it("fires once when the user makes the set a record", async () => {
+  it("bursts once both values are in and the typing settles", async () => {
+    vi.useFakeTimers();
     const wrapper = createWrapper({});
     // A record the workout was opened with, or that history loading revealed, is no news
-    await wrapper.setProps({ isRepRecord: true });
-    await wrapper.setProps({ isRepRecord: false });
-    await flushPromises();
+    await wrapper.setProps({ set: emptySet({ weight: 100, reps: 5 }), isRepRecord: true });
+    await settle();
+    expect(confetti).not.toHaveBeenCalled();
+    await wrapper.setProps({ set: emptySet(), isRepRecord: false });
+
+    // The star shows for a weight alone, the burst waits for the reps
+    await type(wrapper, "weight", 100);
+    await wrapper.setProps({ isWeightRecord: true });
+    await settle();
     expect(confetti).not.toHaveBeenCalled();
 
-    await typeWeight(wrapper, 100);
-    await wrapper.setProps({ isRepRecord: true });
+    // Typing 1, then 10, bursts only after the pause, once
+    await type(wrapper, "reps", 1);
+    vi.advanceTimersByTime(300);
+    await type(wrapper, "reps", 10);
+    vi.advanceTimersByTime(300);
     await flushPromises();
+    expect(confetti).not.toHaveBeenCalled();
+    await settle();
     expect(confetti).toHaveBeenCalledTimes(1);
     expect(confetti).toHaveBeenCalledWith(
-      expect.objectContaining({ disableForReducedMotion: true, colors: expect.arrayContaining(["#a855f7", "#f97316", "#ffffff"]) }),
+      expect.objectContaining({
+        particleCount: 80,
+        spread: 90,
+        startVelocity: 30,
+        gravity: 0.7,
+        decay: 0.92,
+        drift: 0,
+        ticks: 160,
+        scalar: 1.1,
+        disableForReducedMotion: true,
+        colors: expect.arrayContaining(["#a855f7", "#f97316", "#ffffff"]),
+      }),
     );
 
     // Still a record while typing on, also as the other kind of record
-    await typeWeight(wrapper, 102.5);
-    await wrapper.setProps({ isWeightRecord: true });
-    await wrapper.setProps({ isRepRecord: false });
-    await flushPromises();
+    await type(wrapper, "weight", 102.5);
+    await wrapper.setProps({ isRepRecord: true, isWeightRecord: false });
+    await settle();
     expect(confetti).toHaveBeenCalledTimes(1);
 
-    // No longer one, then one again
-    await wrapper.setProps({ isWeightRecord: false });
-    await typeWeight(wrapper, 105);
+    // No longer one, then one again, and leaving the set does not wait
+    await wrapper.setProps({ isRepRecord: false });
+    await type(wrapper, "weight", 105);
     await wrapper.setProps({ isWeightRecord: true });
+    await wrapper.trigger("focusout");
     await flushPromises();
     expect(confetti).toHaveBeenCalledTimes(2);
   });
 
-  it("fires for a record from As planned", async () => {
+  it("bursts for a first time, just as the star shows", async () => {
+    vi.useFakeTimers();
+    const wrapper = createWrapper({});
+    await type(wrapper, "weight", 20);
+    await type(wrapper, "reps", 8);
+    await wrapper.setProps({ isWeightRecord: true });
+    await settle();
+    expect(confetti).toHaveBeenCalledTimes(1);
+  });
+
+  it("bursts at once for As planned", async () => {
     const wrapper = createWrapper({ target: target(), targetWeight: 145 });
     await wrapper.find('[data-testid="as-planned"]').trigger("click");
-    await wrapper.setProps({ isWeightRecord: true });
+    await wrapper.setProps({ set: emptySet({ weight: 145, reps: 5, done: true }), isWeightRecord: true });
     await flushPromises();
     expect(confetti).toHaveBeenCalledTimes(1);
   });
 
-  it("never fires in a template", async () => {
+  it("never bursts in a template", async () => {
+    vi.useFakeTimers();
     const wrapper = createWrapper({ trackDone: false });
-    await typeWeight(wrapper, 100);
+    await type(wrapper, "weight", 100);
+    await type(wrapper, "reps", 5);
     await wrapper.setProps({ isWeightRecord: true });
-    await flushPromises();
+    await settle();
     expect(confetti).not.toHaveBeenCalled();
   });
 });

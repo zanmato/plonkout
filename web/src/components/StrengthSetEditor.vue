@@ -4,8 +4,9 @@
     class="bg-nb-overlay border-2 border-nb-border rounded-lg p-4 shadow-brutal-sm dark:bg-zinc-800"
     :data-exercise-index="exerciseIndex"
     :data-set-index="setIndex"
-    @input="touched = true"
+    @input="onTyped"
     @click="touched = true"
+    @focusout="flushCelebration"
   >
     <!-- What the plan asks of this set, and doing it as planned -->
     <div
@@ -408,23 +409,85 @@ const emit = defineEmits<{
   "delete-set": [];
 }>();
 
-// Confetti when the user makes this set a record, the moment its star shows:
-// after typing in it or tapping in it, e.g. As planned or its set type.
-// Not for a record the workout was opened with, nor again while typing keeps
-// it one, but again once it stopped being one and became one again.
+// Confetti when the user makes this set a record, by the star's own rules,
+// once the set has both weight and reps (a time for a hold) and the typing
+// has settled: on leaving the set or a moment after the last change. As
+// planned and stopping a hold burst at once. Not for a record the workout was
+// opened with, nor again while typing keeps it one, but again once it
+// stopped being one and became one again. Never in a template.
+const SETTLE_MS = 600;
 const root = useTemplateRef<HTMLElement>("root");
 const touched = ref(false);
-const isRecord = computed(() => props.isWeightRecord || props.isRepRecord);
-watch(isRecord, (now, before) => {
-  if (now && !before && touched.value && props.trackDone && root.value) void celebrate(root.value).catch(() => {});
+const filledIn = computed(() =>
+  props.exercise.displayType === "time"
+    ? Boolean(props.set.time)
+    : !isEmpty(props.set.weight) && Number(props.set.reps) > 0,
+);
+const celebrates = computed(
+  () => props.trackDone && filledIn.value && (props.isWeightRecord || props.isRepRecord),
+);
+let celebrated = false;
+let atOnce = false;
+let settle: ReturnType<typeof setTimeout> | null = null;
+
+function cancelCelebration() {
+  if (settle) clearTimeout(settle);
+  settle = null;
+}
+
+function fireCelebration() {
+  cancelCelebration();
+  atOnce = false;
+  if (celebrated || !celebrates.value || !root.value) return;
+  celebrated = true;
+  void celebrate(root.value).catch(() => {});
+}
+
+/** Bursts now if the typing just made a record, instead of after the pause */
+function flushCelebration() {
+  if (settle) fireCelebration();
+}
+
+function onTyped() {
+  touched.value = true;
+  // Each change waits for the next pause
+  if (settle) {
+    cancelCelebration();
+    settle = setTimeout(fireCelebration, SETTLE_MS);
+  }
+}
+
+watch(celebrates, (now) => {
+  if (!now) {
+    cancelCelebration();
+    celebrated = false;
+    return;
+  }
+  if (celebrated || !touched.value) return;
+  if (atOnce) fireCelebration();
+  else {
+    cancelCelebration();
+    settle = setTimeout(fireCelebration, SETTLE_MS);
+  }
 });
+
+/** As planned and the hold stopwatch burst at once */
+function celebrateAtOnce() {
+  touched.value = true;
+  atOnce = true;
+  flushCelebration();
+  // Not left armed for a later edit if this one made no record
+  setTimeout(() => {
+    atOnce = false;
+  }, 0);
+}
 
 /**
  * Do the set as planned, or undo that: filled in from the target where
  * nothing was logged yet and ticked off, so a set done as planned is one tap.
  */
 function tickOff() {
-  touched.value = true;
+  celebrateAtOnce();
   if (!props.set.done) fillTarget();
   emit("toggleDone");
 }
@@ -501,7 +564,7 @@ function toggleHold() {
     return;
   }
   holdNow.value = Date.now();
-  touched.value = true;
+  celebrateAtOnce();
   const elapsed = holdElapsed.value;
   stopHold();
   emit("update:time", formatDuration(elapsed));
@@ -518,6 +581,7 @@ function stopHold() {
 onUnmounted(() => {
   stopHold();
   pressCancel();
+  cancelCelebration();
 });
 
 function handleSelectBlur() {
