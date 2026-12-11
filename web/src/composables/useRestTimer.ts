@@ -24,9 +24,13 @@ export interface RestState {
   next: string;
   /** The user resting, so another user signing in on the device does not see it */
   userId: string | null;
+  /** The set ticked off that started this rest, e.g. "workoutId/2/3" */
+  source: string;
+  /** Whether to announce the end, kept so a reload does not depend on the settings */
+  notify: boolean;
 }
 
-const idle = (): RestState => ({ endsAt: null, total: 0, exercise: "", next: "", userId: null });
+const idle = (): RestState => ({ endsAt: null, total: 0, exercise: "", next: "", userId: null, source: "", notify: false });
 
 // The signed in user, set by useAuth. Undefined until it is known.
 let currentUser: string | null | undefined;
@@ -102,8 +106,8 @@ export function resetRestTimer(): void {
 
 /**
  * Tells the timer who is signed in. A rest of another user, or any rest once
- * nobody is, is dropped. A rest kept over a reload loads the settings, which
- * say whether its end is announced.
+ * nobody is, is dropped. A rest kept over a reload loads the settings, for
+ * the rest sheet.
  */
 export function setRestUser(userId: string | null): void {
   if (currentUser !== undefined && currentUser !== userId) {
@@ -139,15 +143,14 @@ function schedule(): void {
 function finish(): void {
   const late = state.endsAt !== null && Date.now() - state.endsAt > 60_000;
   const exercise = state.exercise;
+  const announce = state.notify;
   stop();
   // Coming back long after rest ended is no time to buzz
   if (late) return;
-  // After a reload the settings may not be loaded yet
-  void loadRestSettings().then(() => {
-    if (!settings.notify) return;
-    navigator.vibrate?.([200, 100, 200]);
-    void notify(exercise);
-  });
+  // Asked for when the rest began, which a reload keeps
+  if (!announce) return;
+  navigator.vibrate?.([200, 100, 200]);
+  void notify(exercise);
 }
 
 async function notify(exercise: string): Promise<void> {
@@ -201,14 +204,19 @@ export function useRestTimer() {
     return settings.byExercise[exercise] ?? settings.defaultSeconds;
   }
 
-  /** Starts resting after a set of an exercise */
-  function start(exercise: string, next = "", seconds = restFor(exercise)): void {
+  /**
+   * Starts resting after a set of an exercise
+   * @param source - The set that was ticked off, to take the rest back with it
+   */
+  function start(exercise: string, next = "", seconds = restFor(exercise), source = ""): void {
     Object.assign(state, {
       endsAt: Date.now() + seconds * 1000,
       total: seconds,
       exercise,
       next,
       userId: currentUser ?? null,
+      source,
+      notify: settings.notify,
     });
     persist();
     schedule();
@@ -255,6 +263,10 @@ export function useRestTimer() {
   /** Turns the end of rest alert on, asking for notifications if need be */
   async function setNotify(value: boolean): Promise<void> {
     settings.notify = value;
+    if (state.endsAt !== null) {
+      state.notify = value;
+      persist();
+    }
     if (value && typeof Notification !== "undefined" && Notification.permission === "default") {
       try {
         await Notification.requestPermission();

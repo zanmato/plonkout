@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import { backend } from "../mocks/backend";
-import { API } from "../helpers/msw";
+import { API, server } from "../helpers/msw";
+import { http, HttpResponse } from "msw";
 import { formatRest, loadRestSettings, setRestUser, useRestTimer } from "@/composables/useRestTimer";
 
 describe("useRestTimer", () => {
@@ -21,8 +22,9 @@ describe("useRestTimer", () => {
 
   it("counts down from the exercise's rest length and stores the end time", () => {
     const rest = useRestTimer();
-    rest.start("Bench Press", "Set 2");
+    rest.start("Bench Press", "Set 2", undefined, "w1/0/1");
     expect(rest.active.value).toBe(true);
+    expect(rest.state.source).toBe("w1/0/1");
     expect(rest.remaining.value).toBe(120);
     const stored = JSON.parse(localStorage.getItem("plonkout.rest")!);
     expect(stored).toMatchObject({ total: 120, exercise: "Bench Press", next: "Set 2" });
@@ -133,13 +135,14 @@ describe("useRestTimer", () => {
     expect(fresh.useRestTimer().active.value).toBe(false);
   });
 
-  it("announces the end of a rest kept over a reload", async () => {
+  it("announces the end of a rest kept over a reload, even without the settings", async () => {
     const vibrate = vi.fn();
     Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
-    backend.seed({ settings: { restNotify: true } });
+    // The settings cannot be fetched after the reload
+    server.use(http.get(`${API}/api/settings`, () => new HttpResponse(null, { status: 503 })));
     localStorage.setItem(
       "plonkout.rest",
-      JSON.stringify({ endsAt: Date.now() + 30_000, total: 60, exercise: "Plank", next: "", userId: "u1" }),
+      JSON.stringify({ endsAt: Date.now() + 30_000, total: 60, exercise: "Plank", next: "", userId: "u1", notify: true }),
     );
     vi.resetModules();
     // The reloaded app's API client points at the fake server again

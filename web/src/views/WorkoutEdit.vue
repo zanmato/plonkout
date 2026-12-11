@@ -216,7 +216,7 @@
                   </button>
                   <!-- Warm up ramp up to the first working set -->
                   <button
-                    v-if="!isTemplate && workingWeight(exercise) !== null"
+                    v-if="!isTemplate && warmupRamps(exercise).length"
                     type="button"
                     class="mt-1 ml-1 inline-flex items-center gap-1 border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold shadow-brutal-sm bg-orange-300 text-black"
                     :data-testid="`warmup-chip-${exerciseIndex}`"
@@ -504,13 +504,12 @@
 
     <!-- Warm up ramp of an exercise -->
     <WarmupSheet
-      v-if="warmupExercise && workingWeight(warmupExercise) !== null"
-      :working-weight="workingWeight(warmupExercise)!"
+      v-if="warmupExercise && warmupRamps(warmupExercise).length"
+      :ramps="warmupRamps(warmupExercise)"
       :weight-unit="weightUnit"
       :increment="warmupIncrement(warmupExercise)"
       :sets="warmupExercise.sets"
       :initial-count="warmupCount(warmupExercise)"
-      :both-arms="warmupExercise.singleArm"
       @close="warmupFor = null"
       @toggle="toggleWarmup(warmupFor!, $event)"
       @log-all="logAllWarmups(warmupFor!, $event)"
@@ -570,7 +569,7 @@ import { INTENSITIES, formatEntrySets } from "@/utils/exerciseHistory";
 import { copyExercise } from "@/utils/copyExercise";
 import { formatSetTarget, targetWeightFor, type DominantArm } from "@/utils/plan";
 import SetTypeSheet from "@/components/SetTypeSheet.vue";
-import WarmupSheet from "@/components/WarmupSheet.vue";
+import WarmupSheet, { type WarmupRamp } from "@/components/WarmupSheet.vue";
 import { loadRestSettings, useRestTimer } from "@/composables/useRestTimer";
 import {
   SET_TYPE_LETTER,
@@ -1059,28 +1058,32 @@ function pickSetType(type: SetType): void {
   const set = pickerSet.value;
   setTypePicker.value = null;
   if (!set) return;
-  // A 10 filled in for a set to failure goes when it no longer is one
-  if (set.type === "failure" && type !== "failure" && set.rpe === 10) set.rpe = null;
   set.type = type;
 }
 
 /**
  * Tick a set off as done, which starts rest, or undo that
  */
-// The set whose ticking off started the running rest
-let restingAfter: WorkoutSet | null = null;
+/** Names a set for the rest it starts, kept over a reload */
+function restSource(exerciseIndex: number, setIndex: number): string {
+  return `${workout.value.id ?? "new"}/${exerciseIndex}/${setIndex}`;
+}
+
+/** Whether a rest came from this set, also when the workout got its id since */
+function sameSource(rested: string, source: string): boolean {
+  return rested === source || (rested.startsWith("new/") && source.endsWith(rested.slice(3)));
+}
 
 function toggleDone(exerciseIndex: number, setIndex: number): void {
   const exercise = workout.value.exercises[exerciseIndex]!;
   const set = exercise.sets[setIndex]!;
   set.done = !set.done;
+  const source = restSource(exerciseIndex, setIndex);
   if (set.done && !isTemplate.value && rest.settings.autoStart) {
-    rest.start(exercise.name, nextSetLabel(exercise, setIndex));
-    restingAfter = set;
-  } else if (!set.done && set === restingAfter) {
+    rest.start(exercise.name, nextSetLabel(exercise, setIndex), undefined, source);
+  } else if (!set.done && rest.active.value && sameSource(rest.state.source, source)) {
     // Taking back the set takes back its rest
-    if (rest.active.value) rest.skip();
-    restingAfter = null;
+    rest.skip();
   }
 }
 
@@ -1118,32 +1121,49 @@ function isFolded(exercise: WorkoutExercise, exerciseIndex: number, setIndex: nu
   return !isTemplate.value && !expandedWarmups.value.has(exerciseIndex) && foldedWarmups(exercise.sets).includes(setIndex);
 }
 
-/** The folded warm ups' weights, e.g. 15 to 25 kg */
+/** The folded warm ups' weights, e.g. 15 to 25 kg, or per arm: L 15 to 25 kg · R 20 to 30 kg */
 function warmupRange(exercise: WorkoutExercise): string {
-  const weights = foldedWarmups(exercise.sets).map((i) => Number(exercise.sets[i]!.weight) || 0);
-  if (weights.length === 0) return "";
-  const low = Math.min(...weights);
-  const high = Math.max(...weights);
-  return low === high ? `${low} ${weightUnit.value}` : t("warmup.range", { low, high, unit: weightUnit.value });
+  const folded = foldedWarmups(exercise.sets).map((i) => exercise.sets[i]!);
+  const range = (sets: WorkoutSet[]) => {
+    const weights = sets.map((set) => Number(set.weight) || 0);
+    const low = Math.min(...weights);
+    const high = Math.max(...weights);
+    return low === high ? `${low} ${weightUnit.value}` : t("warmup.range", { low, high, unit: weightUnit.value });
+  };
+  if (folded.length === 0) return "";
+  const arms = warmupArmOrder().filter((arm) => folded.some((set) => set.arm === arm));
+  if (!exercise.singleArm || arms.length === 0) return range(folded);
+  const rest = folded.filter((set) => set.arm !== "left" && set.arm !== "right");
+  return [
+    ...arms.map((arm) => `${arm === "left" ? "L" : "R"} ${range(folded.filter((set) => set.arm === arm))}`),
+    ...(rest.length ? [range(rest)] : []),
+  ].join(" · ");
+}
+
+/** Left and right, the dominant arm first */
+function warmupArmOrder(): ("left" | "right")[] {
+  return dominantArm.value === "left" ? ["left", "right"] : ["right", "left"];
 }
 
 /**
- * The weight of the first working set, logged or planned, which a warm up
- * ramp leads up to. Null for an exercise without one.
+ * The ramps a warm up leads up: to the first working set, logged or planned,
+ * and on a single arm exercise one per arm to that arm's own first working
+ * set, since the arms can differ a lot. None without a working weight.
  */
-function workingWeight(exercise: WorkoutExercise): number | null {
-  if (exercise.type !== "strength") return null;
+function warmupRamps(exercise: WorkoutExercise): WarmupRamp[] {
+  if (exercise.type !== "strength") return [];
   const weightOf = (set: WorkoutSet) => Number(set.weight) || targetWeightOf(exercise, set) || 0;
-  const working = exercise.sets.filter((s) => s.type !== "warmup");
-  // Warm ups are for both arms, so a single arm exercise ramps to the
-  // lighter arm's first working set
-  const firsts = exercise.singleArm
-    ? (["left", "right", "", "both"] as const)
-        .map((arm) => working.find((s) => (s.arm ?? "") === arm))
-        .filter((s): s is WorkoutSet => Boolean(s))
-    : working.slice(0, 1);
-  const weights = firsts.map(weightOf).filter((weight) => weight > 0);
-  return weights.length ? Math.min(...weights) : null;
+  const working = exercise.sets.filter((s) => s.type !== "warmup" && weightOf(s) > 0);
+  if (exercise.singleArm) {
+    const perArm = warmupArmOrder()
+      .map((arm) => ({ arm, set: working.find((s) => s.arm === arm) }))
+      .filter((ramp) => ramp.set)
+      .map(({ arm, set }) => ({ arm, workingWeight: weightOf(set!) }));
+    if (perArm.length) return perArm;
+    // Sets without an arm warm up both arms at once
+    return working.length ? [{ arm: "both", workingWeight: weightOf(working[0]!) }] : [];
+  }
+  return working.length ? [{ arm: "", workingWeight: weightOf(working[0]!) }] : [];
 }
 
 function warmupIncrement(exercise: WorkoutExercise): number {
@@ -1151,12 +1171,17 @@ function warmupIncrement(exercise: WorkoutExercise): number {
     ...exercise.sets.filter((s) => s.type !== "warmup").map((s) => Number(s.weight) || 0),
     ...(getLastTime(exercise)?.sets ?? []).map((s) => Number(s.weight) || 0),
   ];
-  return weightIncrement(weights, weightUnit.value, workingWeight(exercise) ?? 0);
+  const lightest = Math.min(...warmupRamps(exercise).map((ramp) => ramp.workingWeight));
+  return weightIncrement(weights, weightUnit.value, Number.isFinite(lightest) ? lightest : 0);
 }
 
-/** As many steps as were logged already or last time, 4 otherwise */
+/** As many steps as were logged already or last time, per arm, 4 otherwise */
 function warmupCount(exercise: WorkoutExercise): number {
-  const count = (sets: { type?: string }[] = []) => sets.filter((s) => s.type === "warmup").length;
+  const count = (sets: { type?: string; arm?: string }[] = []) => {
+    const perArm = new Map<string, number>();
+    for (const s of sets) if (s.type === "warmup") perArm.set(s.arm ?? "", (perArm.get(s.arm ?? "") ?? 0) + 1);
+    return Math.max(0, ...perArm.values());
+  };
   const logged = count(exercise.sets) || count(getLastTime(exercise)?.sets) || 4;
   return Math.min(6, Math.max(3, logged));
 }
@@ -1168,7 +1193,7 @@ function warmupSet(exerciseIndex: number, step: WarmupStep): WorkoutSet {
     type: "warmup",
     weight: step.weight,
     reps: step.reps,
-    arm: singleArm ? "both" : "",
+    arm: step.arm ?? (singleArm ? "both" : ""),
     done: true,
   };
 }
@@ -1180,14 +1205,29 @@ function toggleWarmup(exerciseIndex: number, step: WarmupStep): void {
   const sets = workout.value.exercises[exerciseIndex]!.sets;
   const at = findWarmup(sets, step);
   if (at >= 0) sets.splice(at, 1);
-  else sets.splice(warmupInsertIndex(sets, step.weight), 0, warmupSet(exerciseIndex, step));
+  else sets.splice(warmupInsertIndex(sets, step.weight, step.arm), 0, warmupSet(exerciseIndex, step));
+  orderWarmups(sets);
+}
+
+/** The warm ups up front, the dominant arm's first, each arm lighter first */
+function orderWarmups(sets: WorkoutSet[]): void {
+  let end = 0;
+  while (end < sets.length && sets[end]!.type === "warmup") end++;
+  const order = warmupArmOrder();
+  const rank = (set: WorkoutSet) => {
+    const at = order.indexOf(set.arm as "left" | "right");
+    return at < 0 ? order.length : at;
+  };
+  const ordered = sets.slice(0, end).sort((a, b) => rank(a) - rank(b) || (Number(a.weight) || 0) - (Number(b.weight) || 0));
+  sets.splice(0, end, ...ordered);
 }
 
 function logAllWarmups(exerciseIndex: number, steps: WarmupStep[]): void {
   const sets = workout.value.exercises[exerciseIndex]!.sets;
   for (const step of steps) {
-    if (findWarmup(sets, step) < 0) sets.splice(warmupInsertIndex(sets, step.weight), 0, warmupSet(exerciseIndex, step));
+    if (findWarmup(sets, step) < 0) sets.splice(warmupInsertIndex(sets, step.weight, step.arm), 0, warmupSet(exerciseIndex, step));
   }
+  orderWarmups(sets);
   warmupFor.value = null;
 }
 

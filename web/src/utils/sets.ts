@@ -82,6 +82,8 @@ export interface WarmupStep {
   share: number;
   weight: number;
   reps: number;
+  /** The arm a single arm exercise warms up, "both" when it warms both at once */
+  arm?: WorkoutSet["arm"];
 }
 
 /**
@@ -89,7 +91,12 @@ export interface WarmupStep {
  * the exercise is loaded in, below the working weight and never below one
  * increment.
  */
-export function warmupSteps(workingWeight: number, count: number, increment: number): WarmupStep[] {
+export function warmupSteps(
+  workingWeight: number,
+  count: number,
+  increment: number,
+  arm?: WorkoutSet["arm"],
+): WarmupStep[] {
   const ramp = RAMPS[count] ?? RAMPS[4]!;
   return ramp.map(([share, reps]) => {
     const rounded = Math.round((workingWeight * share) / increment) * increment;
@@ -97,7 +104,7 @@ export function warmupSteps(workingWeight: number, count: number, increment: num
     const capped = Math.min(rounded, workingWeight - increment);
     // Rounded to the increment's own decimals, so 2.5 steps stay exact
     const weight = Math.max(increment, Number(capped.toFixed(2)));
-    return { share, weight, reps };
+    return arm === undefined ? { share, weight, reps } : { share, weight, reps, arm };
   });
 }
 
@@ -121,21 +128,31 @@ export function weightIncrement(weights: number[], unit: string, workingWeight: 
 
 /**
  * Where a warm up of a weight goes among an exercise's sets: with the warm
- * ups before the first working set, lighter ones first.
+ * ups before the first working set, lighter ones first. Given an arm, among
+ * that arm's warm ups, and after the other arm's when it has none yet.
  */
-export function warmupInsertIndex(sets: WorkoutSet[], weight: number): number {
+export function warmupInsertIndex(sets: WorkoutSet[], weight: number, arm?: WorkoutSet["arm"]): number {
   let index = 0;
+  let afterOwn = -1;
   while (index < sets.length && sets[index]!.type === "warmup") {
-    if ((sets[index]!.weight ?? 0) > weight) return index;
+    const set = sets[index]!;
+    if (arm === undefined || (set.arm ?? "") === arm) {
+      if ((set.weight ?? 0) > weight) return index;
+      afterOwn = index + 1;
+    }
     index++;
   }
-  return index;
+  return afterOwn < 0 ? index : afterOwn;
 }
 
-/** Index of the warm up set logged for a step, or -1 */
-export function findWarmup(sets: WorkoutSet[], step: Pick<WarmupStep, "weight" | "reps">): number {
+/** Index of the warm up set logged for a step, of the step's arm if it has one, or -1 */
+export function findWarmup(sets: WorkoutSet[], step: Pick<WarmupStep, "weight" | "reps" | "arm">): number {
   return sets.findIndex(
-    (set) => set.type === "warmup" && Number(set.weight) === step.weight && Number(set.reps) === step.reps,
+    (set) =>
+      set.type === "warmup" &&
+      Number(set.weight) === step.weight &&
+      Number(set.reps) === step.reps &&
+      (step.arm === undefined || (set.arm ?? "") === step.arm),
   );
 }
 

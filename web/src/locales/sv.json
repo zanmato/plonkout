@@ -576,13 +576,13 @@
     "logAll": "Logga alla som uppvärmningsset",
     "count": "{n} uppvärmningsset | {n} uppvärmningsset",
     "range": "{low} till {high} {unit}",
-    "bothArms": "båda armarna"
+    "bothArms": "båda armarna",
+    "titleArms": "Värm upp varje arm",
+    "armTo": "{arm} till {weight} {unit}"
   },
   "log": {
     "thisWeek": "Den här veckan",
     "lastMonths": "Senaste 4 månaderna",
-    "streak": "{count} veckor i rad | {count} vecka i rad | {count} veckor i rad",
-    "pills": "Senaste 12 veckorna, ifyllda när veckans mål nåddes",
     "since": "{count} pass sedan {month} | {count} pass sedan {month} | {count} pass sedan {month}",
     "mode": {
       "sets": "Set",
@@ -612,17 +612,17 @@
       "heavy": "tung",
       "light": "lätt"
     },
-    "planned": "Planerat",
     "restDay": "Vilodag",
     "sets": "{count} set | {count} set | {count} set",
-    "plannedNotLogged": "Planerat, inte loggat än",
     "nothingLogged": "Inget loggat",
     "aria": {
       "done": "klar, {count} set | klar, {count} set | klar, {count} set",
-      "planned": "planerat",
       "rest": "vilodag"
     },
-    "record": "Nytt rekord"
+    "record": "Nytt rekord",
+    "next": "Nästa: {session}",
+    "bars": "Pass per vecka, de senaste 12 veckorna",
+    "barAria": "Veckan från {date}: inga pass | Veckan från {date}: {count} pass | Veckan från {date}: {count} pass"
   },
   "records": {
     "years": "År",

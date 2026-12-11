@@ -11,16 +11,25 @@
       @scroll.passive="onScroll"
     >
       <!-- Page 1: this week -->
-      <div class="w-full shrink-0 snap-start" :aria-label="t('log.thisWeek')" data-testid="page-week">
+      <div
+        class="w-full shrink-0 snap-start flex flex-col justify-between gap-3 pr-1"
+        :aria-label="t('log.thisWeek')"
+        data-testid="page-week"
+      >
+        <div>
         <div class="flex items-center justify-between h-7">
           <span class="font-bold">{{ t("log.thisWeek") }}</span>
-          <span
-            class="inline-flex items-center gap-0.5 bg-orange-500 text-white border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold shadow-brutal-sm"
-            :aria-label="t('log.streak', { count: graph.streak }, graph.streak)"
-            data-testid="streak"
+          <!-- The plan's next session, a tap away -->
+          <button
+            v-if="nextPlanned"
+            type="button"
+            class="min-w-0 inline-flex items-center gap-0.5 bg-purple-300 text-black border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold shadow-brutal-sm"
+            data-testid="next-session-chip"
+            @click="emit('plan')"
           >
-            <span class="material-icons text-sm!">local_fire_department</span>{{ graph.streak }}
-          </span>
+            <span class="material-icons text-sm!">event_note</span>
+            <span class="truncate">{{ t("log.next", { session: nextPlanned }) }}</span>
+          </button>
         </div>
         <div class="grid grid-cols-7 gap-1.5 mt-2.5">
           <button
@@ -37,12 +46,10 @@
                 'w-full aspect-square rounded-md flex items-center justify-center text-black',
                 day.workouts.length
                   ? ['border-2 border-nb-border shadow-brutal-sm', dayClass(day)]
-                  : day.planned
-                    ? 'border-2 border-dashed border-purple-500'
-                    : ['border border-nb-border', LEVEL[0]],
+                  : ['border border-nb-border', LEVEL[0]],
                 selected?.key === day.key ? 'ring-2 ring-black dark:ring-white' : '',
               ]"
-              :data-state="day.workouts.length ? 'done' : day.planned ? 'planned' : 'rest'"
+              :data-state="day.workouts.length ? 'done' : 'rest'"
             >
               <span v-if="day.workouts.length" class="material-icons text-xl!">check</span>
             </span>
@@ -51,25 +58,37 @@
             </span>
           </button>
         </div>
+        </div>
+        <!-- Workouts a week, the last 12 weeks, this one on the right -->
         <div
-          class="grid grid-cols-12 gap-[3px] mt-3.5"
-          :aria-label="t('log.pills')"
-          data-testid="pills"
+          class="grid grid-cols-12 gap-1 items-end"
+          :aria-label="t('log.bars')"
+          data-testid="bars"
         >
-          <span
-            v-for="(share, i) in graph.pills"
-            :key="i"
-            :class="['h-2 rounded border border-nb-border', share >= 1 ? 'bg-orange-500' : LEVEL[0]]"
-            :style="share > 0 && share < 1 ? { background: `linear-gradient(90deg, var(--color-orange-500) ${Math.round(share * 100)}%, transparent ${Math.round(share * 100)}%)` } : undefined"
-            :data-share="share"
-          />
+          <div
+            v-for="week in graph.bars"
+            :key="week.start.getTime()"
+            class="flex flex-col items-center justify-end gap-0.5 h-12"
+            role="img"
+            :aria-label="t('log.barAria', { date: shortDate(week.start), count: week.workouts }, week.workouts)"
+            data-testid="bar"
+          >
+            <span class="text-[10px] font-semibold leading-none opacity-70">{{ week.workouts || "" }}</span>
+            <span
+              :class="[
+                'w-full rounded-sm border border-nb-border',
+                week === graph.thisWeek ? 'bg-purple-500' : 'bg-purple-300 dark:bg-purple-700',
+              ]"
+              :style="{ height: `${barHeight(week.workouts)}px` }"
+            />
+          </div>
         </div>
       </div>
 
       <!-- Page 2: the last 4 months -->
       <div class="w-full shrink-0 snap-start pl-1" :aria-label="t('log.lastMonths')" data-testid="page-months">
         <div class="flex items-center justify-between gap-2 h-7">
-          <span class="font-bold truncate">{{ t("log.since", { count: graph.total, month: monthName(graph.weeks[0]!.monday) }, graph.total) }}</span>
+          <span class="font-bold truncate">{{ t("log.since", { count: graph.total, month: monthName(graph.weeks[0]!.start) }, graph.total) }}</span>
           <div role="radiogroup" class="flex shrink-0 border-2 border-nb-border rounded-md shadow-brutal-sm overflow-hidden">
             <button
               v-for="(option, i) in MODES"
@@ -91,8 +110,8 @@
         </div>
         <div class="flex gap-1 mt-1.5">
           <div class="flex flex-col gap-[3px] pt-4 text-[10px] font-semibold opacity-70">
-            <div v-for="name in WEEKDAYS" :key="name" class="h-3.5 leading-[14px] w-6">
-              {{ t(`log.weekday.${name}`) }}
+            <div v-for="day in graph.weeks[0]!.days" :key="day.weekday" class="h-3.5 leading-[14px] w-6">
+              {{ t(`log.weekday.${WEEKDAYS[day.weekday]}`) }}
             </div>
           </div>
           <div class="flex-1 min-w-0">
@@ -102,7 +121,7 @@
               </div>
             </div>
             <div class="flex gap-[3px]">
-              <div v-for="week in graph.weeks" :key="week.monday.getTime()" class="flex flex-col gap-[3px]">
+              <div v-for="week in graph.weeks" :key="week.start.getTime()" class="flex flex-col gap-[3px]">
                 <button
                   v-for="day in week.days"
                   :key="day.key"
@@ -165,9 +184,26 @@
     >
       <div class="min-w-0">
         <div class="text-xs font-semibold text-purple-700 dark:text-purple-300">{{ longDate(selected.date) }}</div>
-        <div class="font-bold truncate" data-testid="day-detail-title">{{ detailTitle }}</div>
+        <div class="font-bold truncate" data-testid="day-detail-title">
+          <!-- Each workout of the day opens on a tap -->
+          <template v-if="selected.workouts.length">
+            <template v-for="(workout, i) in selected.workouts" :key="workout.id">
+              <span v-if="i" class="opacity-70"> + </span>
+              <button
+                type="button"
+                class="font-bold underline decoration-2 decoration-purple-400 underline-offset-2"
+                :data-testid="`day-workout-${i}`"
+                @click="emit('open', workout.id)"
+              >
+{{ workout.name || t("workout.unnamed") }}
+</button>
+            </template>
+          </template>
+          <template v-else-if="!selected.future">{{ t("log.restDay") }}</template>
+        </div>
       </div>
       <span
+        v-if="detailBody"
         class="shrink-0 bg-purple-300 text-black border-2 border-nb-border rounded-md px-2 py-0.5 text-xs font-semibold shadow-brutal-sm"
         data-testid="day-detail-body"
       >
@@ -184,10 +220,10 @@ import { setsLevel, type GraphDay, type TrainingGraph } from "@/utils/trainingGr
 
 const props = defineProps<{
   graph: TrainingGraph;
-  /** The label of the plan's next session, for a planned day */
+  /** The label of the plan's next session, e.g. W7 A */
   nextPlanned?: string | null;
 }>();
-const emit = defineEmits<{ (e: "open", workoutId: string): void }>();
+const emit = defineEmits<{ (e: "open", workoutId: string): void; (e: "plan"): void }>();
 const { t, locale } = useI18n();
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -241,41 +277,39 @@ function pick(day: GraphDay) {
 
 const intensityWord = (day: GraphDay) => (day.intensity ? ` · ${t(`log.intensityWord.${day.intensity}`)}` : "");
 
-const detailTitle = computed(() => {
-  const day = selected.value;
-  if (!day) return "";
-  if (day.workouts.length) return day.workouts.map((workout) => workout.name || t("workout.unnamed")).join(" + ");
-  if (day.planned) return props.nextPlanned || t("log.planned");
-  return t("log.restDay");
-});
+// The tallest bar, in px, for the busiest of the 12 weeks
+const BAR_MAX = 32;
+const busiest = computed(() => Math.max(1, ...props.graph.bars.map((week) => week.workouts)));
+function barHeight(workouts: number): number {
+  return workouts ? Math.max(3, Math.round((workouts / busiest.value) * BAR_MAX)) : 2;
+}
 
+// A day not trained says so once it is here, a day ahead says nothing
 const detailBody = computed(() => {
   const day = selected.value;
   if (!day) return "";
   if (day.workouts.length) return `${t("log.sets", { count: day.sets }, day.sets)}${intensityWord(day)}`;
-  if (day.planned) return t("log.plannedNotLogged");
-  return t("log.nothingLogged");
+  return day.future ? "" : t("log.nothingLogged");
 });
 
 function dayAria(day: GraphDay): string {
   const state = day.workouts.length
     ? t("log.aria.done", { count: day.sets }, day.sets)
-    : day.planned
-      ? t("log.aria.planned")
-      : day.future
-        ? ""
-        : t("log.aria.rest");
+    : day.future
+      ? ""
+      : t("log.aria.rest");
   return [longDate(day.date), state, day.today ? t("common.today") : ""].filter(Boolean).join(", ");
 }
 
 const longDate = (date: Date) =>
   new Intl.DateTimeFormat(locale.value, { weekday: "short", month: "short", day: "numeric" }).format(date);
+const shortDate = (date: Date) => new Intl.DateTimeFormat(locale.value, { month: "short", day: "numeric" }).format(date);
 const monthName = (date: Date) => new Intl.DateTimeFormat(locale.value, { month: "short" }).format(date);
 
 /** A month's name over the first week that starts in it */
 function monthLabel(index: number): string {
-  const monday = props.graph.weeks[index]!.monday;
-  const previous = props.graph.weeks[index - 1]?.monday;
+  const monday = props.graph.weeks[index]!.start;
+  const previous = props.graph.weeks[index - 1]?.start;
   return !previous || previous.getMonth() !== monday.getMonth() ? monthName(monday) : "";
 }
 

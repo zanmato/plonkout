@@ -79,6 +79,11 @@ describe("warm up ramp", () => {
     expect(warmupInsertIndex([set({ weight: 34 })], 20)).toBe(0);
     expect(findWarmup(sets, { weight: 10, reps: 10 })).toBe(0);
     expect(findWarmup(sets, { weight: 34, reps: 3 })).toBe(-1);
+    // Per arm, a warm up goes among its own arm's, after the other arm's
+    const arms = [set({ type: "warmup", weight: 10, arm: "left" }), set({ type: "warmup", weight: 20, arm: "left" }), set({ weight: 34 })];
+    expect(warmupInsertIndex(arms, 15, "left")).toBe(1);
+    expect(warmupInsertIndex(arms, 30, "right")).toBe(2);
+    expect(findWarmup(arms, { weight: 10, reps: 10, arm: "right" })).toBe(-1);
   });
 
   it("folds only the done warm ups at the start", () => {

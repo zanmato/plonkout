@@ -112,14 +112,15 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
     expect(wrapper.text()).toContain(`${34 * 3 * 2 + 20 * 8} kg`);
   });
 
-  it("clears an RPE 10 of a set that no longer goes to failure", async () => {
+  it("keeps an RPE 10 when a set no longer goes to failure", async () => {
     await open();
     Object.assign(sets()[1], { type: "failure", rpe: 10 });
     wrapper.vm.setTypePicker = { exerciseIndex: 0, setIndex: 1 };
     await flushPromises();
     (document.querySelector('[data-testid="set-type-regular"]') as HTMLElement).click();
     await flushPromises();
-    expect([sets()[1].type, sets()[1].rpe]).toEqual(["regular", null]);
+    // The user may have typed it, so it stays
+    expect([sets()[1].type, sets()[1].rpe]).toEqual(["regular", 10]);
   });
 
   it("takes back the rest when the set that started it is undone", async () => {
@@ -131,6 +132,18 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
     // Undoing the first set leaves the second one's rest
     await done()[0]!.trigger("click");
     expect(rest.active.value).toBe(true);
+    await done()[1]!.trigger("click");
+    expect(rest.active.value).toBe(false);
+
+    // Also after a reload, when the editor is a new one
+    await done()[1]!.trigger("click");
+    expect(rest.active.value).toBe(true);
+    await wrapper.vm.saveWorkout();
+    wrapper.unmount();
+    const id = wrapper.props("id");
+    wrapper = mount(WorkoutEdit, { props: { id }, attachTo: document.body, global: { stubs: { ExerciseSelector: true } } });
+    await flushPromises();
+    expect(sets()[1].done).toBe(true);
     await done()[1]!.trigger("click");
     expect(rest.active.value).toBe(false);
   });
@@ -145,8 +158,9 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
     expect(editors[2]!.props("isRepRecord")).toBe(false);
   });
 
-  it("warms both arms up to the lighter arm of a single arm exercise", async () => {
+  it("ramps each arm of a single arm exercise to its own working weight", async () => {
     backend.seed({
+      settings: { dominantArm: "right" },
       workouts: [
         {
           name: "Side",
@@ -156,7 +170,7 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
               name: "Side Pressure",
               singleArm: true,
               sets: [
-                { weight: 30, reps: 3, arm: "right" },
+                { weight: 40, reps: 3, arm: "right" },
                 { weight: 25, reps: 3, arm: "left" },
               ],
             },
@@ -171,15 +185,43 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
     expect(wrapper.vm.nextSetLabel(wrapper.vm.workout.exercises[0], 0)).toBe("Set 1 · Left");
     await wrapper.find('[data-testid="warmup-chip-0"]').trigger("click");
     await flushPromises();
-    expect(document.body.textContent).toContain("Warm up to 25 kg");
-    expect(document.querySelector('[data-testid="warmup-step"]')!.textContent).toContain("both arms");
-    (document.querySelector('[data-testid="warmup-count-6"]') as HTMLElement).click();
+    expect(document.body.textContent).toContain("Warm up each arm");
+
+    // The dominant arm first, each group as many steps, each to its own weight
+    const groups = [...document.querySelectorAll('[data-testid="warmup-group"]')];
+    expect(groups.map((g) => g.getAttribute("data-arm"))).toEqual(["right", "left"]);
+    expect(groups[0]!.textContent).toContain("Right to 40 kg");
+    expect(groups[1]!.textContent).toContain("Left to 25 kg");
+    const weights = (group: Element) =>
+      [...group.querySelectorAll('[data-testid="warmup-step"]')].map((li) => Number(/(\d+(\.\d+)?) kg/.exec(li.textContent!)![1]));
+    expect(weights(groups[0]!)).toHaveLength(4);
+    expect(weights(groups[1]!)).toHaveLength(4);
+    expect(Math.max(...weights(groups[0]!))).toBeLessThan(40);
+    expect(Math.max(...weights(groups[0]!))).toBeGreaterThan(25);
+    expect(Math.max(...weights(groups[1]!))).toBeLessThan(25);
+
+    // Ticking a step logs it for that arm only
+    (groups[1]!.querySelector('[data-testid="warmup-tick-4"]') as HTMLElement).click();
     await flushPromises();
+    expect(sets().filter((s: any) => s.type === "warmup").map((s: any) => s.arm)).toEqual(["left"]);
+
     (document.querySelector('[data-testid="warmup-log-all"]') as HTMLElement).click();
     await flushPromises();
     const warmups = sets().filter((s: any) => s.type === "warmup");
-    expect(warmups.every((s: any) => s.arm === "both")).toBe(true);
-    expect(Math.max(...warmups.map((s: any) => s.weight))).toBeLessThan(25);
+    expect(warmups).toHaveLength(8);
+    expect(warmups.filter((s: any) => s.arm === "right").every((s: any) => s.weight < 40)).toBe(true);
+    expect(warmups.filter((s: any) => s.arm === "left").every((s: any) => s.weight < 25)).toBe(true);
+    // Each arm's warm ups stay together, the dominant arm's first, lighter first
+    const arms = warmups.map((s: any) => s.arm);
+    expect(arms).toEqual(["right", "right", "right", "right", "left", "left", "left", "left"]);
+    expect(warmups.slice(0, 4).map((s: any) => s.weight)).toEqual([...weights(groups[0]!)].sort((a, b) => a - b));
+
+    // The fold row shows both arms
+    const summary = wrapper.find('[data-testid="warmup-summary-0"]').text();
+    expect(summary).toContain("8 warm ups");
+    expect(summary).toMatch(/R \d+ to \d+ kg · L \d+ to \d+ kg/);
+    await wrapper.find('[data-testid="warmup-summary-0"]').trigger("click");
+    expect(badges().slice(0, 5)).toEqual(["W1R", "W2R", "W3R", "W4R", "W1L"]);
   });
 
   it("logs a warm up ramp before the working sets and folds it", async () => {

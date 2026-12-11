@@ -109,6 +109,7 @@
               :graph="graph!"
               :next-planned="nextPlanned?.session.label ?? null"
               @open="editWorkout"
+              @plan="router.push({ name: 'plan' })"
             />
 
             <!-- Month header, a divider that folds the month -->
@@ -207,7 +208,7 @@ import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
 import { DynamicScroller, DynamicScrollerItem } from "vue3-virtual-scroller";
 import { getAllWorkoutSummaries, getWorkout, getWorkoutSummaries, saveWorkout } from "@/api/data";
-import { getPlans, getQueue } from "@/api/plans";
+import { getQueue } from "@/api/plans";
 import { usePlanSession } from "@/composables/usePlanSession";
 import { copyExercise } from "@/utils/copyExercise";
 import { parseDuration } from "@/utils/sets";
@@ -220,7 +221,7 @@ import TrainingCard from "@/components/TrainingCard.vue";
 import {
   buildTrainingGraph,
   graphStart,
-  planSessionsPerWeek,
+  localeWeekStart,
   type TrainingGraph,
 } from "@/utils/trainingGraph";
 import type {
@@ -265,7 +266,7 @@ interface ExerciseRow {
 }
 
 const router = useRouter();
-const { t, d } = useI18n();
+const { t, d, locale } = useI18n();
 const { showError } = useToast();
 const { start, starting } = usePlanSession();
 const { distanceUnit, weightUnit } = useUnits();
@@ -560,19 +561,16 @@ function seconds(time: string): number {
 }
 
 /**
- * Load the last 4 months for the graph, and the plan's sessions a week as
- * the weekly goal when a plan is active
+ * Load the last 4 months for the graph, in weeks that start on the locale's
+ * first day
  */
 async function loadGraph() {
   const today = new Date();
   try {
-    const [recent, plans] = await Promise.all([
-      getAllWorkoutSummaries({ from: graphStart(today), records: false }),
-      getPlans("active").catch(() => []),
-    ]);
-    const next = nextPlanned.value?.session;
-    const plan = next ? plans.find((p) => p.id === next.planId) : plans[0];
-    graph.value = buildTrainingGraph(recent, today, planSessionsPerWeek(plan, next?.week));
+    const weekStart = localeWeekStart(locale.value);
+    const from = graphStart(today, weekStart);
+    const recent = await getAllWorkoutSummaries({ from, records: false });
+    graph.value = buildTrainingGraph(recent, today, { weekStart });
   } catch (error) {
     console.error("Error loading the training graph:", error);
   }
@@ -640,8 +638,8 @@ async function loadNextPlanned() {
 
 onMounted(() => {
   loadWorkouts();
-  // The plan's next session says how many sessions a week the plan has
-  void loadNextPlanned().then(loadGraph);
+  loadNextPlanned();
+  loadGraph();
 });
 
 /**
