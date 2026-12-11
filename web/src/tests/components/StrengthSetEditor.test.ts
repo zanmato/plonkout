@@ -1,7 +1,11 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import StrengthSetEditor from "@/components/StrengthSetEditor.vue";
 import type { Target, WorkoutExercise, WorkoutSet } from "@/types/domain";
+
+// The confetti library, loaded on the first record
+const confetti = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock("canvas-confetti", () => ({ default: confetti }));
 
 const target = (fields: Partial<Target> = {}): Target => ({
   id: "40000000-0000-4000-8000-000000000001",
@@ -214,5 +218,64 @@ describe("StrengthSetEditor.vue ticking off and set types", () => {
     expect(wrapper.emitted("update:time")).toEqual([["0:22"]]);
     expect(wrapper.emitted("toggleDone")).toHaveLength(1);
     expect(wrapper.find('[data-testid="hold-elapsed"]').exists()).toBe(false);
+  });
+});
+
+describe("StrengthSetEditor.vue confetti for a record", () => {
+  afterEach(() => {
+    confetti.mockClear();
+  });
+
+  const typeWeight = async (wrapper: ReturnType<typeof createWrapper>, weight: number) => {
+    const input = wrapper.find('input[type="number"]');
+    (input.element as HTMLInputElement).value = String(weight);
+    await input.trigger("input");
+  };
+
+  it("fires once when the user makes the set a record", async () => {
+    const wrapper = createWrapper({});
+    // A record the workout was opened with, or that history loading revealed, is no news
+    await wrapper.setProps({ isRepRecord: true });
+    await wrapper.setProps({ isRepRecord: false });
+    await flushPromises();
+    expect(confetti).not.toHaveBeenCalled();
+
+    await typeWeight(wrapper, 100);
+    await wrapper.setProps({ isRepRecord: true });
+    await flushPromises();
+    expect(confetti).toHaveBeenCalledTimes(1);
+    expect(confetti).toHaveBeenCalledWith(
+      expect.objectContaining({ disableForReducedMotion: true, colors: expect.arrayContaining(["#a855f7", "#f97316", "#ffffff"]) }),
+    );
+
+    // Still a record while typing on, also as the other kind of record
+    await typeWeight(wrapper, 102.5);
+    await wrapper.setProps({ isWeightRecord: true });
+    await wrapper.setProps({ isRepRecord: false });
+    await flushPromises();
+    expect(confetti).toHaveBeenCalledTimes(1);
+
+    // No longer one, then one again
+    await wrapper.setProps({ isWeightRecord: false });
+    await typeWeight(wrapper, 105);
+    await wrapper.setProps({ isWeightRecord: true });
+    await flushPromises();
+    expect(confetti).toHaveBeenCalledTimes(2);
+  });
+
+  it("fires for a record from As planned", async () => {
+    const wrapper = createWrapper({ target: target(), targetWeight: 145 });
+    await wrapper.find('[data-testid="as-planned"]').trigger("click");
+    await wrapper.setProps({ isWeightRecord: true });
+    await flushPromises();
+    expect(confetti).toHaveBeenCalledTimes(1);
+  });
+
+  it("never fires in a template", async () => {
+    const wrapper = createWrapper({ trackDone: false });
+    await typeWeight(wrapper, 100);
+    await wrapper.setProps({ isWeightRecord: true });
+    await flushPromises();
+    expect(confetti).not.toHaveBeenCalled();
   });
 });

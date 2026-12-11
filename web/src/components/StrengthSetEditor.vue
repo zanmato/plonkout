@@ -1,8 +1,11 @@
 <template>
   <div
+    ref="root"
     class="bg-nb-overlay border-2 border-nb-border rounded-lg p-4 shadow-brutal-sm dark:bg-zinc-800"
     :data-exercise-index="exerciseIndex"
     :data-set-index="setIndex"
+    @input="touched = true"
+    @click="touched = true"
   >
     <!-- What the plan asks of this set, and doing it as planned -->
     <div
@@ -314,12 +317,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onUnmounted } from "vue";
+import { ref, computed, onUnmounted, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import Popover from "@/volt/Popover.vue";
 import DestructiveButton from "@/components/DestructiveButton.vue";
 import { formatSetTarget } from "@/utils/plan";
 import { SET_TYPE_CLASS, formatDuration, parseDuration } from "@/utils/sets";
+import { celebrate } from "@/utils/celebrate";
 import type { Arm, Target, WorkoutExercise, WorkoutSet } from "@/types/domain";
 
 const { t } = useI18n();
@@ -404,11 +408,23 @@ const emit = defineEmits<{
   "delete-set": [];
 }>();
 
+// Confetti when the user makes this set a record, the moment its star shows:
+// after typing in it or tapping in it, e.g. As planned or its set type.
+// Not for a record the workout was opened with, nor again while typing keeps
+// it one, but again once it stopped being one and became one again.
+const root = useTemplateRef<HTMLElement>("root");
+const touched = ref(false);
+const isRecord = computed(() => props.isWeightRecord || props.isRepRecord);
+watch(isRecord, (now, before) => {
+  if (now && !before && touched.value && props.trackDone && root.value) void celebrate(root.value).catch(() => {});
+});
+
 /**
  * Do the set as planned, or undo that: filled in from the target where
  * nothing was logged yet and ticked off, so a set done as planned is one tap.
  */
 function tickOff() {
+  touched.value = true;
   if (!props.set.done) fillTarget();
   emit("toggleDone");
 }
@@ -485,6 +501,7 @@ function toggleHold() {
     return;
   }
   holdNow.value = Date.now();
+  touched.value = true;
   const elapsed = holdElapsed.value;
   stopHold();
   emit("update:time", formatDuration(elapsed));
