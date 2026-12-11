@@ -156,7 +156,11 @@
       "minutes": "Minutes"
     },
     "loadError": "Error loading workouts",
-    "open": "Statistics"
+    "open": "Statistics",
+    "views": {
+      "overview": "Overview",
+      "records": "Records"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -624,5 +628,16 @@
       "rest": "rest day"
     },
     "record": "New record"
+  },
+  "records": {
+    "years": "Year",
+    "all": "All",
+    "count": "{count} records | {count} record | {count} records",
+    "standing": "standing, by rep count and arm.",
+    "setIn": "set in {year} across {exercises} exercises. Dimmed ones are older. | set in {year} across {exercises} exercise. Dimmed ones are older. | set in {year} across {exercises} exercises. Dimmed ones are older.",
+    "none": "No records yet",
+    "repMax": "{reps} rep max",
+    "openStats": "Open the stats of {exercise}",
+    "workingSets": "Records come from working sets, warm ups are left out."
   }
 }

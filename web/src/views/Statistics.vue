@@ -13,6 +13,26 @@
 
     <!-- Content -->
     <div class="flex-1 overflow-auto hide-scrollbar">
+      <!-- Overview or records -->
+      <div class="grid grid-cols-2 gap-2 px-4 pt-4" role="tablist">
+        <NeoButton
+          v-for="option in VIEWS"
+          :key="option"
+          :variant="view === option ? 'primary' : 'secondary'"
+          role="tab"
+          :aria-selected="view === option"
+          :data-testid="`view-${option}`"
+          @click="setView(option)"
+        >
+          {{ t(`statistics.views.${option}`) }}
+        </NeoButton>
+      </div>
+
+      <div v-if="view === 'records'" class="p-4">
+        <RecordsList @open="openStats" />
+      </div>
+
+      <div v-show="view === 'overview'">
       <div v-if="loading" class="flex items-center justify-center h-32">
         <div class="text-gray-500">{{ t("statistics.loading") }}</div>
       </div>
@@ -128,7 +148,16 @@
           </div>
         </NeoPanel>
       </div>
+      </div>
     </div>
+
+    <!-- An exercise's own stats, from its records -->
+    <ExerciseStats
+      v-if="statsFor"
+      :exercise="statsFor"
+      :is-open="true"
+      @close="statsFor = null"
+    />
   </div>
 </template>
 
@@ -144,7 +173,7 @@ import {
   watch,
 } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useHead } from "@unhead/vue";
 import { Chart, registerables } from "chart.js";
 import { getAllWorkoutSummaries } from "@/api/data";
@@ -152,6 +181,8 @@ import type { DateLike, WorkoutSummary } from "@/types/domain";
 import NeoHeader from "@/components/NeoHeader.vue";
 import NeoPanel from "@/components/NeoPanel.vue";
 import NeoButton from "@/components/NeoButton.vue";
+import RecordsList from "@/components/RecordsList.vue";
+import ExerciseStats from "@/components/ExerciseStats.vue";
 import "chartjs-adapter-date-fns";
 
 Chart.register(...registerables);
@@ -674,6 +705,24 @@ function destroyCharts() {
     volumeChart.destroy();
     volumeChart = null;
   }
+}
+
+// Overview or records, kept in the address so a link and back return to it
+const VIEWS = ["overview", "records"] as const;
+type View = (typeof VIEWS)[number];
+const route = useRoute();
+const view = ref<View>(route.query.view === "records" ? "records" : "overview");
+
+function setView(next: View) {
+  view.value = next;
+  router.replace({ query: next === "records" ? { view: "records" } : {} });
+}
+
+// The exercise whose stats are open
+const statsFor = ref<{ name: string; type: "strength" } | null>(null);
+
+function openStats(name: string) {
+  statsFor.value = { name, type: "strength" };
 }
 
 onMounted(() => {

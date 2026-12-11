@@ -151,7 +151,11 @@
       "minutes": "Minuter"
     },
     "loadError": "Fel vid laddning av träningspass",
-    "open": "Statistik"
+    "open": "Statistik",
+    "views": {
+      "overview": "Översikt",
+      "records": "Rekord"
+    }
   },
   "settings": {
     "title": "Inställningar",
@@ -619,5 +623,16 @@
       "rest": "vilodag"
     },
     "record": "Nytt rekord"
+  },
+  "records": {
+    "years": "År",
+    "all": "Alla",
+    "count": "{count} rekord | {count} rekord | {count} rekord",
+    "standing": "som står sig, per antal repetitioner och arm.",
+    "setIn": "satta {year} i {exercises} övningar. Nedtonade är äldre. | satta {year} i {exercises} övning. Nedtonade är äldre. | satta {year} i {exercises} övningar. Nedtonade är äldre.",
+    "none": "Inga rekord än",
+    "repMax": "{reps} RM",
+    "openStats": "Öppna statistiken för {exercise}",
+    "workingSets": "Rekorden kommer från arbetsset, uppvärmning räknas inte."
   }
 }
