@@ -135,6 +135,7 @@
 <script setup lang="ts">
 import {
   ref,
+  shallowRef,
   onMounted,
   onUnmounted,
   computed,
@@ -146,8 +147,8 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useHead } from "@unhead/vue";
 import { Chart, registerables } from "chart.js";
-import { getWorkouts } from "@/api/data";
-import type { DateLike, Workout } from "@/types/domain";
+import { getAllWorkoutSummaries } from "@/api/data";
+import type { DateLike, WorkoutSummary } from "@/types/domain";
 import NeoHeader from "@/components/NeoHeader.vue";
 import NeoPanel from "@/components/NeoPanel.vue";
 import NeoButton from "@/components/NeoButton.vue";
@@ -161,11 +162,12 @@ interface ExerciseUsage {
   count: number;
 }
 
-type EndedWorkout = Workout & { ended: DateLike };
+type EndedWorkout = WorkoutSummary & { ended: DateLike };
 
 const { t, d } = useI18n();
 const router = useRouter();
-const workouts = ref<Workout[]>([]);
+// Every workout in brief, read only
+const workouts = shallowRef<WorkoutSummary[]>([]);
 const loading = ref(true);
 
 // Set page title
@@ -189,7 +191,7 @@ let volumeChart: Chart<"doughnut", number[], string> | null = null;
 /**
  * True for workouts with both a start and an end time
  */
-function hasDuration(workout: Workout): workout is EndedWorkout {
+function hasDuration(workout: WorkoutSummary): workout is EndedWorkout {
   return Boolean(workout.started && workout.ended);
 }
 
@@ -238,23 +240,15 @@ const averageWorkoutTime = computed(() => {
 });
 
 /**
- * Total number of sets across all workouts
+ * Total number of working sets across all workouts
  */
-const totalSets = computed(() => {
-  return workouts.value.reduce((total, workout) => {
-    if (!workout.exercises) return total;
-    return (
-      total +
-      workout.exercises.reduce((exerciseTotal, exercise) => {
-        if (!exercise.sets) return exerciseTotal;
-        return (
-          exerciseTotal +
-          exercise.sets.filter((set) => set.type !== "warmup").length
-        );
-      }, 0)
-    );
-  }, 0);
-});
+const totalSets = computed(() =>
+  workouts.value.reduce(
+    (total, workout) =>
+      total + workout.exercises.reduce((sum, exercise) => sum + exercise.sets, 0),
+    0,
+  ),
+);
 
 /**
  * Number of unique exercises used
@@ -306,7 +300,7 @@ const topExercises = computed<ExerciseUsage[]>(() => {
 async function loadWorkouts() {
   try {
     loading.value = true;
-    workouts.value = await getWorkouts();
+    workouts.value = await getAllWorkoutSummaries();
 
     // Charts will be created automatically by watchers when canvases become available
   } catch (error) {
@@ -391,7 +385,6 @@ watch(
       }
     });
   },
-  { deep: true }
 );
 
 /**
@@ -591,17 +584,8 @@ function createVolumeChart() {
   workouts.value.forEach((workout) => {
     if (workout.exercises) {
       workout.exercises.forEach((exercise) => {
-        let volume = exerciseVolume[exercise.name] || 0;
-
-        if (exercise.sets) {
-          exercise.sets.forEach((set) => {
-            if (set.type !== "warmup" && set.weight && set.reps) {
-              volume += set.weight * set.reps;
-            }
-          });
-        }
-
-        exerciseVolume[exercise.name] = volume;
+        exerciseVolume[exercise.name] =
+          (exerciseVolume[exercise.name] || 0) + exercise.volume;
       });
     }
   });

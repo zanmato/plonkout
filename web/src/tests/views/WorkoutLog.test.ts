@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { http, HttpResponse } from "msw";
@@ -160,9 +160,8 @@ describe("WorkoutLog.vue", () => {
       const summary2 = vm.getWorkoutSummary(workout2);
       const summary3 = vm.getWorkoutSummary(workout3);
 
-      // Workout1 (newest): Cardio workout with Running
-      // Running: 30m + 15m = 45m total
-      expect(summary1).toEqual(["45m of Running"]);
+      // Workout1 (newest): Cardio workout with Running, two sets
+      expect(summary1).toEqual(["2 sets of Running"]);
 
       // Workout2 (middle): 2 exercises (Hook Training + Side Pressure)
       // Hook Training: 1 warmup + 1 regular = 1 regular set
@@ -227,7 +226,7 @@ describe("WorkoutLog.vue", () => {
     beforeEach(async () => {
       backend.seed({ workouts: [{ name: "Unreachable" }] });
       server.use(
-        http.get(`${API}/api/workouts`, () =>
+        http.get(`${API}/api/workouts/summaries`, () =>
           HttpResponse.json(
             { type: "about:blank", title: "Internal Server Error", status: 500, code: "internal_error" },
             { status: 500, headers: { "Content-Type": "application/problem+json" } },
@@ -307,6 +306,98 @@ describe("WorkoutLog.vue", () => {
       const workout = backend.workouts[0]!;
       expect(workout.plannedSessionId).toBe(sessionId);
       expect(mockPush).toHaveBeenCalledWith({ name: "workout-edit", params: { id: workout.id } });
+    });
+  });
+
+  describe("Paging", () => {
+    /** Paths the app asked the API for during the test */
+    let requested: string[];
+    const record = ({ request }: { request: Request }) => {
+      requested.push(new URL(request.url).pathname + new URL(request.url).search);
+    };
+
+    beforeEach(() => {
+      requested = [];
+      server.events.on("request:start", record);
+    });
+
+    afterEach(() => {
+      server.events.removeListener("request:start", record);
+    });
+
+    // 100 workouts, one a day from Jan 1 to Apr 10 2026, so the first page
+    // of 50 ends on Feb 20, in the middle of February
+    const seedDays = () =>
+      backend.seed({
+        workouts: Array.from({ length: 100 }, (_, i) => ({
+          name: `Day ${i + 1}`,
+          started: new Date(2026, 0, 1 + i, 17),
+          exercises: [{ name: "Bench Press", sets: [{ weight: 100, reps: 5 }] }],
+        })),
+      });
+
+    it("loads a page in brief, completing the month it ends in", async () => {
+      seedDays();
+      wrapper = createWrapper();
+      await flushPromises();
+
+      const months = wrapper.vm.groupedWorkouts.map(
+        (g: { monthYear: string; workouts: unknown[] }) => [g.monthYear, g.workouts.length],
+      );
+      // February comes whole, not only from the 20th
+      expect(months).toEqual([
+        ["April 2026", 10],
+        ["March 2026", 31],
+        ["February 2026", 28],
+      ]);
+      expect(requested.some((path) => path === "/api/workouts" || path.startsWith("/api/workouts?"))).toBe(false);
+      expect(requested.filter((path) => path.startsWith("/api/workouts/summaries"))).toHaveLength(2);
+    });
+
+    it("loads the next page as the end of the list comes into view", async () => {
+      seedDays();
+      wrapper = createWrapper();
+      await flushPromises();
+
+      wrapper.vm.onScrollerUpdate(0, 10);
+      await flushPromises();
+      expect(wrapper.vm.workouts).toHaveLength(69);
+
+      wrapper.vm.onScrollerUpdate(30, wrapper.vm.flattenedItems.length);
+      await flushPromises();
+      const names = wrapper.vm.workouts.map((w: { name: string }) => w.name);
+      expect(names).toHaveLength(100);
+      expect(new Set(names).size).toBe(100);
+      expect(names.at(-1)).toBe("Day 1");
+
+      // Nothing more to load
+      const before = requested.length;
+      wrapper.vm.onScrollerUpdate(0, wrapper.vm.flattenedItems.length);
+      await flushPromises();
+      expect(requested.length).toBe(before);
+    });
+
+    it("duplicates a listed workout from its full sets", async () => {
+      backend.seed({
+        workouts: [
+          {
+            name: "Arms",
+            started: new Date(2026, 0, 5, 17),
+            exercises: [{ name: "Hammer Curl", sets: [{ weight: 20, reps: 8 }, { weight: 22, reps: 6 }] }],
+          },
+        ],
+      });
+      wrapper = createWrapper();
+      await flushPromises();
+
+      await wrapper.vm.duplicateWorkout(wrapper.vm.workouts[0]);
+      await flushPromises();
+
+      expect(backend.workouts).toHaveLength(2);
+      const copy = backend.workouts[1]!;
+      expect(copy.name).toBe("Arms");
+      expect(copy.exercises[0]!.name).toBe("Hammer Curl");
+      expect(mockPush).toHaveBeenCalledWith({ name: "workout-edit", params: { id: copy.id } });
     });
   });
 });

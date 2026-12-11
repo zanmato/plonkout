@@ -40,6 +40,32 @@ func Register(reg *api.Registry, s *Service) {
 	})
 
 	api.Register(reg, api.Op{
+		ID: "list-workout-summaries", Method: http.MethodGet, Path: "/workouts/summaries",
+		Summary: "A page of workouts in brief, newest first",
+		Description: "Each workout with its duration and, per exercise, the working set count, the top set " +
+			"(per arm on single arm exercises) and whether it was a record. Page with the next cursor of the " +
+			"previous answer. Narrow with from (inclusive) and to (exclusive).",
+		Tags: tags, Errors: []int{http.StatusUnprocessableEntity},
+	}, func(ctx context.Context, in *struct {
+		From   time.Time `query:"from" required:"false" doc:"Only workouts started at or after this time."`
+		To     time.Time `query:"to" required:"false" doc:"Only workouts started before this time."`
+		Cursor string    `query:"cursor" required:"false" maxLength:"200" doc:"The next cursor of the previous page."`
+		Limit  int32     `query:"limit" required:"false" minimum:"1" maximum:"500" doc:"At most this many workouts, 30 when left out."`
+	}) (*struct{ Body WorkoutPage }, error) {
+		limit := in.Limit
+		if limit == 0 {
+			limit = 30
+		}
+		page, err := s.Summaries(ctx, PageFilter{
+			From: optionalTime(in.From), To: optionalTime(in.To), Cursor: in.Cursor, Limit: limit,
+		})
+		if err != nil {
+			return nil, err
+		}
+		return &struct{ Body WorkoutPage }{Body: page}, nil
+	})
+
+	api.Register(reg, api.Op{
 		ID: "get-latest-workout", Method: http.MethodGet, Path: "/workouts/latest",
 		Summary:     "The most recent workout with a name",
 		Description: "Used to suggest the exercises of the last workout with the same name.",

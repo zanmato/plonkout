@@ -295,6 +295,41 @@ export type ExerciseInput = {
     type: 'strength' | 'cardio';
 };
 
+export type ExerciseRecords = {
+    exerciseId?: string;
+    name: string;
+    /**
+     * By rep count, then arm.
+     */
+    records: Array<RepRecord>;
+    /**
+     * Records are kept per arm.
+     */
+    singleArm: boolean;
+};
+
+export type ExerciseSummary = {
+    displayType: 'reps' | 'time';
+    exerciseId?: string;
+    intensity: 'heavy' | 'light' | null;
+    muscleGroup: string;
+    name: string;
+    /**
+     * Working sets with something logged. Warm ups and empty sets are left out.
+     */
+    sets: number;
+    singleArm: boolean;
+    /**
+     * The best working set, one per arm on single arm exercises, left before right.
+     */
+    topSets: Array<TopSet>;
+    type: 'strength' | 'cardio';
+    /**
+     * Weight times reps over the working sets.
+     */
+    volume: number;
+};
+
 export type Export = {
     exportDate?: string;
     version?: string;
@@ -423,6 +458,22 @@ export type Health = {
     database: string;
     status: string;
     version: string;
+};
+
+export type History = {
+    entries: Array<HistoryEntry>;
+    /**
+     * The name as it was asked for.
+     */
+    name: string;
+};
+
+export type HistoryEntry = {
+    intensity: 'heavy' | 'light' | null;
+    sets: Array<WorkoutSet>;
+    started: string;
+    workoutId: string;
+    workoutName: string;
 };
 
 export type LogBody = {
@@ -730,6 +781,14 @@ export type RecentWorkout = {
     started: string;
 };
 
+export type Records = {
+    exercises: Array<ExerciseRecords>;
+    /**
+     * Years a standing record was set in, newest first.
+     */
+    years: Array<number>;
+};
+
 export type RenameBody = {
     name: string;
 };
@@ -739,6 +798,20 @@ export type ReorderBody = {
      * Every pending session of the plan, in the new order.
      */
     sessionIds: Array<string>;
+};
+
+export type RepRecord = {
+    /**
+     * left or right, empty for sets of both arms or no arm.
+     */
+    arm: '' | 'left' | 'right';
+    /**
+     * When the workout that set it started.
+     */
+    date: string;
+    reps: number;
+    weight: number;
+    workoutId: string;
 };
 
 export type Result = {
@@ -929,6 +1002,21 @@ export type TemplateInput = {
     notes: string;
 };
 
+export type TopSet = {
+    /**
+     * left or right on single arm exercises, empty otherwise.
+     */
+    arm: '' | 'left' | 'right';
+    distance: number | null;
+    /**
+     * Heavier than every earlier working set of the exercise and arm with as many reps or more.
+     */
+    record: boolean;
+    reps: number | null;
+    time: string;
+    weight: number | null;
+};
+
 export type Totals = {
     carbs: number;
     fat: number;
@@ -1003,6 +1091,14 @@ export type WorkoutInput = {
     started: string;
 };
 
+export type WorkoutPage = {
+    /**
+     * Pass as cursor for the next page. Missing on the last page.
+     */
+    next?: string;
+    workouts: Array<WorkoutSummary>;
+};
+
 export type WorkoutSet = {
     arm: '' | 'left' | 'right' | 'both';
     distance: number | null;
@@ -1014,6 +1110,18 @@ export type WorkoutSet = {
     time: string;
     type: 'regular' | 'warmup';
     weight: number | null;
+};
+
+export type WorkoutSummary = {
+    /**
+     * Seconds from start to end, null until the workout has ended.
+     */
+    durationSeconds: number | null;
+    ended: string | null;
+    exercises: Array<ExerciseSummary>;
+    id: string;
+    name: string;
+    started: string;
 };
 
 export type WorkoutUpdate = {
@@ -1999,6 +2107,86 @@ export type CreateExerciseResponses = {
 };
 
 export type CreateExerciseResponse = CreateExerciseResponses[keyof CreateExerciseResponses];
+
+export type GetExerciseHistoryData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * An exercise name, repeat for more.
+         */
+        name: Array<string>;
+        /**
+         * Leave this workout out, usually the one being edited.
+         */
+        excludeWorkoutId?: string;
+    };
+    url: '/api/exercises/history';
+};
+
+export type GetExerciseHistoryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type GetExerciseHistoryError = GetExerciseHistoryErrors[keyof GetExerciseHistoryErrors];
+
+export type GetExerciseHistoryResponses = {
+    /**
+     * OK
+     */
+    200: Array<History>;
+};
+
+export type GetExerciseHistoryResponse = GetExerciseHistoryResponses[keyof GetExerciseHistoryResponses];
+
+export type GetRecordsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only records set this year (UTC).
+         */
+        year?: number;
+    };
+    url: '/api/exercises/records';
+};
+
+export type GetRecordsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type GetRecordsError = GetRecordsErrors[keyof GetRecordsErrors];
+
+export type GetRecordsResponses = {
+    /**
+     * OK
+     */
+    200: Records;
+};
+
+export type GetRecordsResponse = GetRecordsResponses[keyof GetRecordsResponses];
 
 export type GetExerciseStatsData = {
     body?: never;
@@ -3500,6 +3688,56 @@ export type GetLatestWorkoutResponses = {
 };
 
 export type GetLatestWorkoutResponse = GetLatestWorkoutResponses[keyof GetLatestWorkoutResponses];
+
+export type ListWorkoutSummariesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only workouts started at or after this time.
+         */
+        from?: string;
+        /**
+         * Only workouts started before this time.
+         */
+        to?: string;
+        /**
+         * The next cursor of the previous page.
+         */
+        cursor?: string;
+        /**
+         * At most this many workouts, 30 when left out.
+         */
+        limit?: number;
+    };
+    url: '/api/workouts/summaries';
+};
+
+export type ListWorkoutSummariesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Unprocessable Entity
+     */
+    422: Problem;
+    /**
+     * Internal Server Error
+     */
+    500: Problem;
+};
+
+export type ListWorkoutSummariesError = ListWorkoutSummariesErrors[keyof ListWorkoutSummariesErrors];
+
+export type ListWorkoutSummariesResponses = {
+    /**
+     * OK
+     */
+    200: WorkoutPage;
+};
+
+export type ListWorkoutSummariesResponse = ListWorkoutSummariesResponses[keyof ListWorkoutSummariesResponses];
 
 export type DeleteWorkoutData = {
     body?: never;

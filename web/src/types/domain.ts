@@ -49,6 +49,25 @@ export interface Workout {
   updated?: DateLike;
 }
 
+/** A workout in brief, as the Log tab lists it. */
+export type WorkoutSummary = api.WorkoutSummary;
+
+/** One exercise of a listed workout: working sets, top sets and records. */
+export type ExerciseSummary = api.ExerciseSummary;
+
+/** The best working set of an exercise in a workout, per arm. */
+export type TopSet = api.TopSet;
+
+/** Every time an exercise was logged, newest first. */
+export type ExerciseHistoryResponse = api.History;
+
+/** Standing rep max records, per exercise, rep count and arm. */
+export type Records = api.Records;
+
+export type ExerciseRecords = api.ExerciseRecords;
+
+export type RepRecord = api.RepRecord;
+
 export interface WorkoutTemplate {
   id?: Id;
   name: string;

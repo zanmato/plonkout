@@ -478,6 +478,7 @@ import {
   computed,
   watch,
   nextTick,
+  defineAsyncComponent,
   type ComponentPublicInstance,
 } from "vue";
 import { useRouter, useRoute } from "vue-router";
@@ -496,7 +497,6 @@ import {
 import { getPlannedSession } from "@/api/plans";
 import { ApiError } from "@/api";
 import ExerciseSelector from "@/components/ExerciseSelector.vue";
-import ExerciseStats from "@/components/ExerciseStats.vue";
 import NeoButton from "@/components/NeoButton.vue";
 import NeoPanel from "@/components/NeoPanel.vue";
 import NeoHeader from "@/components/NeoHeader.vue";
@@ -522,6 +522,11 @@ import type {
   WorkoutSet,
   WorkoutTemplate,
 } from "@/types/domain";
+
+// Chart.js comes with the stats popup, so it only loads when one opens
+const ExerciseStats = defineAsyncComponent(
+  () => import("@/components/ExerciseStats.vue"),
+);
 
 /** A set editor as handed to a function ref, a component instance or an element */
 type SetEditorRef = Element | ComponentPublicInstance;
@@ -1133,7 +1138,10 @@ function goBack(): void {
 }
 
 onMounted(async () => {
-  await Promise.all([loadHistory(), loadWorkout()]);
+  await loadWorkout();
+  // Templates have no history to compare against. The history follows the
+  // workout's exercises, so it waits for them.
+  if (!isTemplate.value) void loadHistory();
   await loadPlannedSession();
 
   // Allow auto-save after initial load is complete

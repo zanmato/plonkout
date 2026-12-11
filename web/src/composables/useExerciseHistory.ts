@@ -1,14 +1,12 @@
-import { ref, computed, type Ref } from "vue";
-import { getWorkouts, getSetting } from "@/api/data";
+import { ref, computed, shallowRef, watch, type Ref } from "vue";
+import { getExerciseHistory, getSetting } from "@/api/data";
 import {
-  buildExerciseHistory,
-  getMaxWeight,
-  getBestRepsAtWeight,
-  getLastEntry,
+  buildExerciseIndex,
+  historyFromResponse,
+  type ExerciseIndex,
   type HistoryEntry,
-  type HistoryScope,
 } from "@/utils/exerciseHistory";
-import type { Arm, Workout, WorkoutExercise, WorkoutSet } from "@/types/domain";
+import type { Arm, Workout, WorkoutExercise } from "@/types/domain";
 
 /**
  * Compare scope setting values
@@ -20,81 +18,99 @@ export type CompareScope = (typeof COMPARE_SCOPES)[number];
 
 type ArmArg = Arm | null | undefined;
 
+const EMPTY_INDEX = buildExerciseIndex([]);
+
 /**
  * Exercise history lookups for the workout editor.
+ *
+ * Only the history of the exercises in the workout is fetched, once per
+ * exercise, and indexed when it arrives. The sets typed into the workout are
+ * indexed once per edit, so a set's record star and % of max are table
+ * lookups rather than scans of every workout.
  *
  * Records and % of max always use the full history, since a PR is a PR.
  * "Previous best" and "last time" honour the compare scope setting so a light
  * day is compared against previous light days.
  */
 export function useExerciseHistory(workout: Ref<Workout>) {
-  const workouts = ref<Workout[]>([]);
   const compareScope = ref<CompareScope>("intensity");
+  // Read only lookups, replaced whole when more history arrives
+  const indexes = shallowRef<ReadonlyMap<string, ExerciseIndex>>(new Map());
+  const requested = new Set<string>();
+  let started = false;
 
-  const history = computed(() => buildExerciseHistory(workouts.value));
+  const names = computed(() => [
+    ...new Set(workout.value.exercises.map((exercise) => exercise.name).filter(Boolean)),
+  ]);
 
-  async function loadHistory() {
+  /** Fetches the history of exercises not fetched yet */
+  async function fetchMissing() {
+    const missing = names.value.filter((name) => !requested.has(name));
+    if (missing.length === 0) return;
+    missing.forEach((name) => requested.add(name));
     try {
-      const [data, scope] = await Promise.all([
-        getWorkouts(),
-        getSetting<CompareScope>("compareScope", "intensity"),
-      ]);
-      workouts.value = data;
-      compareScope.value = scope;
+      const history = historyFromResponse(
+        await getExerciseHistory(missing, workout.value.id ?? null),
+      );
+      const next = new Map(indexes.value);
+      for (const [name, entries] of history) {
+        next.set(name, buildExerciseIndex(entries, workout.value.id ?? null));
+      }
+      indexes.value = next;
     } catch (error) {
+      missing.forEach((name) => requested.delete(name));
       console.error("Error loading exercise history:", error);
     }
   }
 
-  function entriesFor(exerciseName: string): HistoryEntry[] {
-    return history.value.get(exerciseName) || [];
-  }
-
   /**
-   * Scope used for comparisons. Only narrows by intensity when the
-   * exercise has one and the setting asks for it.
+   * Loads the compare scope and the history of the workout's exercises, then
+   * keeps up as exercises are added. Call it once the workout has loaded.
    */
-  function comparisonScope(exercise: WorkoutExercise, arm?: ArmArg): HistoryScope {
-    return {
-      arm,
-      excludeWorkoutId: workout.value.id,
-      intensity:
-        compareScope.value === "intensity" ? exercise.intensity || null : null,
-    };
+  async function loadHistory() {
+    started = true;
+    try {
+      compareScope.value = await getSetting<CompareScope>("compareScope", "intensity");
+    } catch (error) {
+      console.error("Error loading the compare scope:", error);
+    }
+    await fetchMissing();
   }
 
-  /** Best reps at this weight in the current (unsaved) workout */
-  function currentWorkoutBestReps(exerciseName: string, weight: number | null, arm: ArmArg) {
-    return getBestRepsAtWeight(
-      [currentEntry(exerciseName)],
-      weight,
-      { arm },
+  watch(names, () => {
+    if (started) fetchMissing();
+  });
+
+  function indexOf(exerciseName: string): ExerciseIndex {
+    return indexes.value.get(exerciseName) ?? EMPTY_INDEX;
+  }
+
+  /** The unsaved sets of the current workout, indexed once per edit */
+  const current = computed(() => {
+    const byName = new Map<string, HistoryEntry[]>();
+    for (const exercise of workout.value.exercises) {
+      const entries = byName.get(exercise.name) ?? [];
+      entries.push({
+        workoutId: undefined,
+        workoutName: "",
+        date: new Date(),
+        intensity: null,
+        sets: exercise.sets || [],
+      });
+      byName.set(exercise.name, entries);
+    }
+    return new Map(
+      [...byName].map(([name, entries]) => [name, buildExerciseIndex(entries)]),
     );
+  });
+
+  function currentOf(exerciseName: string): ExerciseIndex {
+    return current.value.get(exerciseName) ?? EMPTY_INDEX;
   }
 
-  function currentSets(exerciseName: string): WorkoutSet[] {
-    return workout.value.exercises
-      .filter((ex) => ex.name === exerciseName)
-      .flatMap((ex) => ex.sets || []);
-  }
-
-  /** Historical max, excluding the workout being edited */
-  /** The unsaved sets of the current workout, shaped as a history entry */
-  function currentEntry(exerciseName: string): HistoryEntry {
-    return {
-      workoutId: undefined,
-      workoutName: "",
-      date: new Date(),
-      intensity: null,
-      sets: currentSets(exerciseName),
-    };
-  }
-
-  function historicalMax(exerciseName: string, arm: ArmArg) {
-    return getMaxWeight(entriesFor(exerciseName), {
-      arm,
-      excludeWorkoutId: workout.value.id,
-    });
+  /** The intensity comparisons narrow to, when the setting asks for it */
+  function scopeIntensity(exercise: WorkoutExercise) {
+    return compareScope.value === "intensity" ? exercise.intensity || null : null;
   }
 
   /**
@@ -103,8 +119,8 @@ export function useExerciseHistory(workout: Ref<Workout>) {
   function getMaxPercentage(exerciseName: string, weight: number | null, arm: ArmArg): string {
     if (!weight || weight <= 0) return "-";
     const max = Math.max(
-      historicalMax(exerciseName, arm),
-      getMaxWeight([currentEntry(exerciseName)], { arm }),
+      indexOf(exerciseName).maxWeight(arm),
+      currentOf(exerciseName).maxWeight(arm),
     );
     return max > 0 ? `${Math.round((weight / max) * 100)}%` : "-";
   }
@@ -113,23 +129,16 @@ export function useExerciseHistory(workout: Ref<Workout>) {
    * Previous best reps at this weight, within the compare scope
    */
   function getPreviousReps(exercise: WorkoutExercise, weight: number | null, arm: ArmArg) {
-    return getBestRepsAtWeight(
-      entriesFor(exercise.name),
-      weight,
-      comparisonScope(exercise, arm),
-    );
+    return indexOf(exercise.name).bestReps(weight, arm, scopeIntensity(exercise));
   }
 
   /**
    * Highest reps ever at this weight, including the current workout
    */
   function getHighestReps(exerciseName: string, weight: number | null, arm: ArmArg) {
-    const historical = getBestRepsAtWeight(entriesFor(exerciseName), weight, {
-      arm,
-      excludeWorkoutId: workout.value.id,
-    });
-    const current = currentWorkoutBestReps(exerciseName, weight, arm);
-    const best = Math.max(historical || 0, current || 0);
+    const historical = indexOf(exerciseName).bestReps(weight, arm);
+    const now = currentOf(exerciseName).bestReps(weight, arm);
+    const best = Math.max(historical || 0, now || 0);
     return best > 0 ? best : null;
   }
 
@@ -141,31 +150,26 @@ export function useExerciseHistory(workout: Ref<Workout>) {
     arm: ArmArg,
   ): boolean {
     if (!weight || !reps || weight <= 0 || reps <= 0) return false;
-    const previous = getBestRepsAtWeight(entriesFor(exerciseName), weight, {
-      arm,
-      excludeWorkoutId: workout.value.id,
-    });
+    const previous = indexOf(exerciseName).bestReps(weight, arm);
     if (previous !== null && reps <= previous) return false;
     // Only star the best set for this weight within the current workout
-    return reps === currentWorkoutBestReps(exerciseName, weight, arm);
+    return reps === currentOf(exerciseName).bestReps(weight, arm);
   }
 
   /** True when this weight is heavier than anything in history */
   function isWeightRecord(exerciseName: string, weight: number | null, arm: ArmArg): boolean {
     if (!weight || weight <= 0) return false;
-    return weight > historicalMax(exerciseName, arm);
+    return weight > indexOf(exerciseName).maxWeight(arm);
   }
 
   /**
    * The most recent previous performance of this exercise within the compare scope
    */
   function getLastTime(exercise: WorkoutExercise): HistoryEntry | null {
-    return getLastEntry(entriesFor(exercise.name), comparisonScope(exercise));
+    return indexOf(exercise.name).lastEntry(scopeIntensity(exercise));
   }
 
   return {
-    workouts,
-    history,
     compareScope,
     loadHistory,
     getMaxPercentage,

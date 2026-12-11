@@ -12,6 +12,7 @@ import (
 func Register(reg *api.Registry, s *Service) {
 	tags := []string{"exercises"}
 	registerStats(reg, s)
+	registerHistory(reg, s)
 
 	api.Register(reg, api.Op{
 		ID: "list-exercises", Method: http.MethodGet, Path: "/exercises",

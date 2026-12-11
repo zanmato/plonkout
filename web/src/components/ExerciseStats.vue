@@ -27,7 +27,7 @@
       </div>
 
       <!-- No Data State -->
-      <div v-else-if="chartData.length === 0" class="text-center py-8">
+      <div v-else-if="entries.length === 0" class="text-center py-8">
         <div class="text-base font-bold text-black dark:text-white mb-2">
           {{ t("exercise.stats.noData") }}
         </div>
@@ -146,6 +146,7 @@
 <script setup lang="ts">
 import {
   ref,
+  shallowRef,
   computed,
   watch,
   onUnmounted,
@@ -155,18 +156,17 @@ import {
 import { useI18n } from "vue-i18n";
 import { Chart, registerables, type ChartDataset } from "chart.js";
 import zoomPlugin from "chartjs-plugin-zoom";
-import { getWorkouts } from "@/api/data";
+import { getExerciseHistory } from "@/api/data";
 import { useUnits } from "@/composables/useUnits";
-import { isLoggedSet, isWorkingSet } from "@/utils/exerciseHistory";
+import {
+  historyFromResponse,
+  isLoggedSet,
+  isWorkingSet,
+  type HistoryEntry,
+} from "@/utils/exerciseHistory";
 import { lockScroll } from "@/utils/scrollLock";
 import NeoPanel from "@/components/NeoPanel.vue";
-import type {
-  DateLike,
-  Exercise,
-  Intensity,
-  Workout,
-  WorkoutSet,
-} from "@/types/domain";
+import type { DateLike, Exercise, Intensity, WorkoutSet } from "@/types/domain";
 import "chartjs-adapter-date-fns";
 
 Chart.register(...registerables);
@@ -209,93 +209,45 @@ const emit = defineEmits<{ (e: "close"): void }>();
 const { t, d } = useI18n();
 const chartCanvas = useTemplateRef<HTMLCanvasElement>("chartCanvas");
 const loading = ref(false);
-const chartData = ref<Workout[]>([]);
-const chart = ref<Chart<"line", TimePoint[]> | null>(null);
+// Every time the exercise was logged, newest first. Read only, so not deep reactive.
+const entries = shallowRef<HistoryEntry[]>([]);
+// The chart instance is Chart.js's own, Vue must not proxy it
+let chart: Chart<"line", TimePoint[]> | null = null;
 const activeRange = ref<RangeKey | null>(null);
 const { weightUnit, distanceUnit } = useUnits();
 
 // Computed statistics
-const totalSets = computed(() => {
-  return chartData.value.reduce((total, workout) => {
-    return (
-      total +
-      workout.exercises
-        .filter((ex) => ex.name === props.exercise.name)
-        .reduce(
-          (exTotal, ex) =>
-            exTotal + ex.sets.filter((s) => s.type !== "warmup").length,
-          0
-        )
-    );
-  }, 0);
-});
+const totalSets = computed(() =>
+  entries.value.reduce(
+    (total, entry) => total + entry.sets.filter((s) => s.type !== "warmup").length,
+    0,
+  ),
+);
 
 const personalBest = computed(() => {
-  if (props.exercise.type === "cardio") {
-    // For cardio, find best time or distance
-    let bestDistance = 0;
-
-    chartData.value.forEach((workout) => {
-      workout.exercises
-        .filter((ex) => ex.name === props.exercise.name)
-        .forEach((ex) => {
-          ex.sets.forEach((set) => {
-            if (set.distance && set.distance > bestDistance) {
-              bestDistance = set.distance;
-            }
-          });
-        });
-    });
-
-    return bestDistance > 0
-      ? `${bestDistance}${distanceUnit.value}`
-      : t("exercise.stats.noPB");
-  } else {
-    // For strength, find heaviest weight
-    let maxWeight = 0;
-    chartData.value.forEach((workout) => {
-      workout.exercises
-        .filter((ex) => ex.name === props.exercise.name)
-        .forEach((ex) => {
-          ex.sets.forEach((set) => {
-            if (set.weight && set.weight > maxWeight) {
-              maxWeight = set.weight;
-            }
-          });
-        });
-    });
-
-    return maxWeight > 0
-      ? `${maxWeight}${weightUnit.value}`
-      : t("exercise.stats.noPB");
+  const cardio = props.exercise.type === "cardio";
+  let best = 0;
+  for (const entry of entries.value) {
+    for (const set of entry.sets) {
+      const value = (cardio ? set.distance : set.weight) ?? 0;
+      if (value > best) best = value;
+    }
   }
+  if (best <= 0) return t("exercise.stats.noPB");
+  return `${best}${cardio ? distanceUnit.value : weightUnit.value}`;
 });
 
 const recentSets = computed(() => {
   const sets: RecentSet[] = [];
-  [...chartData.value]
-    .sort((a, b) => new Date(b.started).getTime() - new Date(a.started).getTime())
-    .slice(0, 10) // Last 10 workouts
-    .forEach((workout) => {
-      workout.exercises
-        .filter((ex) => ex.name === props.exercise.name)
-        .forEach((ex) => {
-          ex.sets
-            .filter((s) => s.type !== "warmup" && isLoggedSet(s))
-            .forEach((set, index) => {
-              sets.push({
-                ...set,
-                intensity: ex.intensity || null,
-                date: workout.started,
-                index,
-              });
-            });
-        });
-    });
-
-  return sets.sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
-  );
+  // The last 10 times, newest first like the entries
+  entries.value.slice(0, 10).forEach((entry) => {
+    entry.sets
+      .filter((s) => s.type !== "warmup" && isLoggedSet(s))
+      .forEach((set, index) => {
+        sets.push({ ...set, intensity: entry.intensity, date: entry.date, index });
+      });
+  });
+  return sets;
 });
 
 // The best working set of each workout, one series per intensity tag so heavy
@@ -309,31 +261,33 @@ const progress = computed<Progress | null>(() => {
   let first = Infinity;
   let last = -Infinity;
 
-  [...chartData.value]
-    .sort((a, b) => new Date(a.started).getTime() - new Date(b.started).getTime())
-    .forEach((workout) => {
-      const x = new Date(workout.started);
-      const best: Partial<Record<SeriesKey, number>> = {};
-      workout.exercises
-        .filter((ex) => ex.name === props.exercise.name)
-        .forEach((ex) => {
-          const key: SeriesKey = ex.intensity ?? "untagged";
-          ex.sets.filter(isWorkingSet).forEach((set) => {
-            const y =
-              props.exercise.type === "cardio"
-                ? set.distance
-                : set.weight && set.reps
-                  ? set.weight
-                  : null;
-            if (y && y > (best[key] ?? 0)) best[key] = y;
-          });
-        });
-      for (const [key, y] of Object.entries(best) as [SeriesKey, number][]) {
-        series[key].push({ x, y });
-        first = Math.min(first, x.getTime());
-        last = Math.max(last, x.getTime());
-      }
-    });
+  // One point per workout and tag, oldest first
+  const workouts = new Map<string, { x: Date; best: Partial<Record<SeriesKey, number>> }>();
+  for (const entry of [...entries.value].reverse()) {
+    const key: SeriesKey = entry.intensity ?? "untagged";
+    const id = entry.workoutId ?? entry.date.toISOString();
+    let point = workouts.get(id);
+    if (!point) {
+      point = { x: entry.date, best: {} };
+      workouts.set(id, point);
+    }
+    for (const set of entry.sets.filter(isWorkingSet)) {
+      const y =
+        props.exercise.type === "cardio"
+          ? set.distance
+          : set.weight && set.reps
+            ? set.weight
+            : null;
+      if (y && y > (point.best[key] ?? 0)) point.best[key] = y;
+    }
+  }
+  for (const { x, best } of workouts.values()) {
+    for (const [key, y] of Object.entries(best) as [SeriesKey, number][]) {
+      series[key].push({ x, y });
+      first = Math.min(first, x.getTime());
+      last = Math.max(last, x.getTime());
+    }
+  }
 
   return Number.isFinite(first) ? { series, first, last } : null;
 });
@@ -365,9 +319,9 @@ function rangeWindow(p: Progress, range: RangeKey) {
 
 function setRange(range: RangeKey) {
   const p = progress.value;
-  if (!p || !chart.value) return;
+  if (!p || !chart) return;
   activeRange.value = range;
-  chart.value.zoomScale("x", rangeWindow(p, range), "default");
+  chart.zoomScale("x", rangeWindow(p, range), "default");
 }
 
 const formatDate = (dateStr: DateLike) => {
@@ -382,30 +336,20 @@ const closeModal = () => {
 const loadData = async () => {
   loading.value = true;
   try {
-    const workouts = await getWorkouts();
-
-    // Filter workouts that contain this exercise
-    chartData.value = workouts.filter((workout) =>
-      workout.exercises.some((ex) => ex.name === props.exercise.name)
-    );
+    const history = historyFromResponse(await getExerciseHistory([props.exercise.name]));
+    entries.value = history.get(props.exercise.name) ?? [];
   } catch (error) {
     console.error("Error loading exercise stats:", error);
-    chartData.value = [];
+    entries.value = [];
   } finally {
     loading.value = false;
   }
 };
 
 const createChart = async () => {
-  if (!chartCanvas.value || chartData.value.length === 0) return;
-
-  // Destroy existing chart
-  if (chart.value) {
-    chart.value.destroy();
-    chart.value = null;
-  }
-
+  destroyChart();
   await nextTick();
+  if (!chartCanvas.value || entries.value.length === 0) return;
 
   const ctx = chartCanvas.value.getContext("2d");
 
@@ -446,7 +390,7 @@ const createChart = async () => {
   const initial = rangeWindow(p, activeRange.value);
   const limits = bounds(p);
 
-  chart.value = new Chart<"line", TimePoint[]>(ctx!, {
+  chart = new Chart<"line", TimePoint[]>(ctx!, {
     type: "line",
     data: {
       datasets,
@@ -523,37 +467,29 @@ function holdScroll(locked: boolean) {
   releaseScroll = locked ? lockScroll() : null;
 }
 
-// Watch for modal open/close
+function destroyChart() {
+  chart?.destroy();
+  chart = null;
+}
+
+// The chart is made once per opening, after the data has loaded
 watch(
   () => props.isOpen,
   async (isOpen) => {
     holdScroll(isOpen);
     if (isOpen) {
-      await nextTick(); // Ensure DOM is updated
       await loadData();
       await nextTick();
-      createChart();
+      if (props.isOpen) createChart();
     } else {
-      if (chart.value) {
-        chart.value.destroy();
-        chart.value = null;
-      }
+      destroyChart();
     }
   },
-  { immediate: true }
+  { immediate: true },
 );
-
-// Watch for data changes
-watch(chartData, () => {
-  if (props.isOpen) {
-    createChart();
-  }
-});
 
 onUnmounted(() => {
   holdScroll(false);
-  if (chart.value) {
-    chart.value.destroy();
-  }
+  destroyChart();
 });
 </script>

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddSessionsData, AddSessionsErrors, AddSessionsResponses, BeginAddPasskeyData, BeginAddPasskeyErrors, BeginAddPasskeyResponses, BeginLoginData, BeginLoginErrors, BeginLoginResponses, BeginRecoveryData, BeginRecoveryErrors, BeginRecoveryResponses, BeginSignupData, BeginSignupErrors, BeginSignupResponses, CreateExerciseData, CreateExerciseErrors, CreateExerciseResponses, CreateFoodData, CreateFoodErrors, CreateFoodResponses, CreatePlanData, CreatePlanErrors, CreatePlanResponses, CreateTemplateData, CreateTemplateErrors, CreateTemplateResponses, CreateWorkoutData, CreateWorkoutErrors, CreateWorkoutResponses, DecideConsentData, DecideConsentErrors, DecideConsentResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteActivityData, DeleteActivityErrors, DeleteActivityResponses, DeleteFoodData, DeleteFoodEntryData, DeleteFoodEntryErrors, DeleteFoodEntryResponses, DeleteFoodErrors, DeleteFoodResponses, DeletePasskeyData, DeletePasskeyErrors, DeletePasskeyResponses, DeletePlanData, DeletePlanErrors, DeletePlanResponses, DeletePortionData, DeletePortionErrors, DeletePortionResponses, DeleteTemplateData, DeleteTemplateErrors, DeleteTemplateResponses, DeleteWeightData, DeleteWeightErrors, DeleteWeightResponses, DeleteWorkoutData, DeleteWorkoutErrors, DeleteWorkoutResponses, DisconnectAppData, DisconnectAppErrors, DisconnectAppResponses, FinishAddPasskeyData, FinishAddPasskeyErrors, FinishAddPasskeyResponses, FinishLoginData, FinishLoginErrors, FinishLoginResponses, FinishRecoveryData, FinishRecoveryErrors, FinishRecoveryResponses, FinishSignupData, FinishSignupErrors, FinishSignupResponses, GetConsentPromptData, GetConsentPromptErrors, GetConsentPromptResponses, GetContextData, GetContextErrors, GetContextResponses, GetDiaryDayData, GetDiaryDayErrors, GetDiaryDayResponses, GetExerciseStatsData, GetExerciseStatsErrors, GetExerciseStatsResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetLatestWorkoutData, GetLatestWorkoutErrors, GetLatestWorkoutResponses, GetMeData, GetMeErrors, GetMeResponses, GetNutritionGoalData, GetNutritionGoalErrors, GetNutritionGoalResponses, GetPlanData, GetPlanErrors, GetPlannedSessionData, GetPlannedSessionErrors, GetPlannedSessionResponses, GetPlanResponses, GetQueueData, GetQueueErrors, GetQueueResponses, GetRecentMealsData, GetRecentMealsErrors, GetRecentMealsResponses, GetSessionComparisonData, GetSessionComparisonErrors, GetSessionComparisonResponses, GetSignupChallengeData, GetSignupChallengeErrors, GetSignupChallengeResponses, GetTemplateData, GetTemplateErrors, GetTemplateResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, ImportLegacyExportData, ImportLegacyExportErrors, ImportLegacyExportResponses, ListConnectedAppsData, ListConnectedAppsErrors, ListConnectedAppsResponses, ListExercisesData, ListExercisesErrors, ListExercisesResponses, ListFoodsData, ListFoodsErrors, ListFoodsResponses, ListPasskeysData, ListPasskeysErrors, ListPasskeysResponses, ListPlansData, ListPlansErrors, ListPlansResponses, ListSettingsData, ListSettingsErrors, ListSettingsResponses, ListTemplatesData, ListTemplatesErrors, ListTemplatesResponses, ListWorkoutsData, ListWorkoutsErrors, ListWorkoutsResponses, LogActivityData, LogActivityErrors, LogActivityResponses, LogFoodData, LogFoodErrors, LogFoodResponses, LogoutData, LogoutErrors, LogoutResponses, LogWeightData, LogWeightErrors, LogWeightResponses, PutSettingData, PutSettingErrors, PutSettingResponses, RegenerateRecoveryCodesData, RegenerateRecoveryCodesErrors, RegenerateRecoveryCodesResponses, RenamePasskeyData, RenamePasskeyErrors, RenamePasskeyResponses, ReorderSessionsData, ReorderSessionsErrors, ReorderSessionsResponses, SavePortionData, SavePortionErrors, SavePortionResponses, SearchFoodsData, SearchFoodsErrors, SearchFoodsResponses, SetNutritionGoalData, SetNutritionGoalErrors, SetNutritionGoalResponses, SetSessionStatusData, SetSessionStatusErrors, SetSessionStatusResponses, StartSessionData, StartSessionErrors, StartSessionResponses, SummarizeDiaryData, SummarizeDiaryErrors, SummarizeDiaryResponses, UpdateExerciseData, UpdateExerciseErrors, UpdateExerciseResponses, UpdateFoodData, UpdateFoodEntryData, UpdateFoodEntryErrors, UpdateFoodEntryResponses, UpdateFoodErrors, UpdateFoodResponses, UpdatePlanData, UpdatePlanErrors, UpdatePlanResponses, UpdateSessionData, UpdateSessionErrors, UpdateSessionResponses, UpdateTemplateData, UpdateTemplateErrors, UpdateTemplateResponses, UpdateWorkoutData, UpdateWorkoutErrors, UpdateWorkoutResponses } from './types.gen';
+import type { AddSessionsData, AddSessionsErrors, AddSessionsResponses, BeginAddPasskeyData, BeginAddPasskeyErrors, BeginAddPasskeyResponses, BeginLoginData, BeginLoginErrors, BeginLoginResponses, BeginRecoveryData, BeginRecoveryErrors, BeginRecoveryResponses, BeginSignupData, BeginSignupErrors, BeginSignupResponses, CreateExerciseData, CreateExerciseErrors, CreateExerciseResponses, CreateFoodData, CreateFoodErrors, CreateFoodResponses, CreatePlanData, CreatePlanErrors, CreatePlanResponses, CreateTemplateData, CreateTemplateErrors, CreateTemplateResponses, CreateWorkoutData, CreateWorkoutErrors, CreateWorkoutResponses, DecideConsentData, DecideConsentErrors, DecideConsentResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteActivityData, DeleteActivityErrors, DeleteActivityResponses, DeleteFoodData, DeleteFoodEntryData, DeleteFoodEntryErrors, DeleteFoodEntryResponses, DeleteFoodErrors, DeleteFoodResponses, DeletePasskeyData, DeletePasskeyErrors, DeletePasskeyResponses, DeletePlanData, DeletePlanErrors, DeletePlanResponses, DeletePortionData, DeletePortionErrors, DeletePortionResponses, DeleteTemplateData, DeleteTemplateErrors, DeleteTemplateResponses, DeleteWeightData, DeleteWeightErrors, DeleteWeightResponses, DeleteWorkoutData, DeleteWorkoutErrors, DeleteWorkoutResponses, DisconnectAppData, DisconnectAppErrors, DisconnectAppResponses, FinishAddPasskeyData, FinishAddPasskeyErrors, FinishAddPasskeyResponses, FinishLoginData, FinishLoginErrors, FinishLoginResponses, FinishRecoveryData, FinishRecoveryErrors, FinishRecoveryResponses, FinishSignupData, FinishSignupErrors, FinishSignupResponses, GetConsentPromptData, GetConsentPromptErrors, GetConsentPromptResponses, GetContextData, GetContextErrors, GetContextResponses, GetDiaryDayData, GetDiaryDayErrors, GetDiaryDayResponses, GetExerciseHistoryData, GetExerciseHistoryErrors, GetExerciseHistoryResponses, GetExerciseStatsData, GetExerciseStatsErrors, GetExerciseStatsResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetLatestWorkoutData, GetLatestWorkoutErrors, GetLatestWorkoutResponses, GetMeData, GetMeErrors, GetMeResponses, GetNutritionGoalData, GetNutritionGoalErrors, GetNutritionGoalResponses, GetPlanData, GetPlanErrors, GetPlannedSessionData, GetPlannedSessionErrors, GetPlannedSessionResponses, GetPlanResponses, GetQueueData, GetQueueErrors, GetQueueResponses, GetRecentMealsData, GetRecentMealsErrors, GetRecentMealsResponses, GetRecordsData, GetRecordsErrors, GetRecordsResponses, GetSessionComparisonData, GetSessionComparisonErrors, GetSessionComparisonResponses, GetSignupChallengeData, GetSignupChallengeErrors, GetSignupChallengeResponses, GetTemplateData, GetTemplateErrors, GetTemplateResponses, GetWorkoutData, GetWorkoutErrors, GetWorkoutResponses, ImportLegacyExportData, ImportLegacyExportErrors, ImportLegacyExportResponses, ListConnectedAppsData, ListConnectedAppsErrors, ListConnectedAppsResponses, ListExercisesData, ListExercisesErrors, ListExercisesResponses, ListFoodsData, ListFoodsErrors, ListFoodsResponses, ListPasskeysData, ListPasskeysErrors, ListPasskeysResponses, ListPlansData, ListPlansErrors, ListPlansResponses, ListSettingsData, ListSettingsErrors, ListSettingsResponses, ListTemplatesData, ListTemplatesErrors, ListTemplatesResponses, ListWorkoutsData, ListWorkoutsErrors, ListWorkoutsResponses, ListWorkoutSummariesData, ListWorkoutSummariesErrors, ListWorkoutSummariesResponses, LogActivityData, LogActivityErrors, LogActivityResponses, LogFoodData, LogFoodErrors, LogFoodResponses, LogoutData, LogoutErrors, LogoutResponses, LogWeightData, LogWeightErrors, LogWeightResponses, PutSettingData, PutSettingErrors, PutSettingResponses, RegenerateRecoveryCodesData, RegenerateRecoveryCodesErrors, RegenerateRecoveryCodesResponses, RenamePasskeyData, RenamePasskeyErrors, RenamePasskeyResponses, ReorderSessionsData, ReorderSessionsErrors, ReorderSessionsResponses, SavePortionData, SavePortionErrors, SavePortionResponses, SearchFoodsData, SearchFoodsErrors, SearchFoodsResponses, SetNutritionGoalData, SetNutritionGoalErrors, SetNutritionGoalResponses, SetSessionStatusData, SetSessionStatusErrors, SetSessionStatusResponses, StartSessionData, StartSessionErrors, StartSessionResponses, SummarizeDiaryData, SummarizeDiaryErrors, SummarizeDiaryResponses, UpdateExerciseData, UpdateExerciseErrors, UpdateExerciseResponses, UpdateFoodData, UpdateFoodEntryData, UpdateFoodEntryErrors, UpdateFoodEntryResponses, UpdateFoodErrors, UpdateFoodResponses, UpdatePlanData, UpdatePlanErrors, UpdatePlanResponses, UpdateSessionData, UpdateSessionErrors, UpdateSessionResponses, UpdateTemplateData, UpdateTemplateErrors, UpdateTemplateResponses, UpdateWorkoutData, UpdateWorkoutErrors, UpdateWorkoutResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -420,6 +420,36 @@ export const createExercise = <ThrowOnError extends boolean = false>(options: Op
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Every time some exercises were logged
+ *
+ * For each name, every workout that logged it, newest first, with its sets. Names match without regard to case. Used for last time, records and % of max while logging.
+ */
+export const getExerciseHistory = <ThrowOnError extends boolean = false>(options: Options<GetExerciseHistoryData, ThrowOnError>): RequestResult<GetExerciseHistoryResponses, GetExerciseHistoryErrors, ThrowOnError> => (options.client ?? client).get<GetExerciseHistoryResponses, GetExerciseHistoryErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Host-plonkout_sid',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/exercises/history',
+    ...options
+});
+
+/**
+ * Rep max records
+ *
+ * Per exercise, rep count and arm, the heaviest weight done for that many reps or more, from working sets. With a year, only rep counts with a record set that year.
+ */
+export const getRecords = <ThrowOnError extends boolean = false>(options?: Options<GetRecordsData, ThrowOnError>): RequestResult<GetRecordsResponses, GetRecordsErrors, ThrowOnError> => (options?.client ?? client).get<GetRecordsResponses, GetRecordsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Host-plonkout_sid',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/exercises/records',
+    ...options
 });
 
 /**
@@ -1041,6 +1071,21 @@ export const getLatestWorkout = <ThrowOnError extends boolean = false>(options?:
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/workouts/latest',
+    ...options
+});
+
+/**
+ * A page of workouts in brief, newest first
+ *
+ * Each workout with its duration and, per exercise, the working set count, the top set (per arm on single arm exercises) and whether it was a record. Page with the next cursor of the previous answer. Narrow with from (inclusive) and to (exclusive).
+ */
+export const listWorkoutSummaries = <ThrowOnError extends boolean = false>(options?: Options<ListWorkoutSummariesData, ThrowOnError>): RequestResult<ListWorkoutSummariesResponses, ListWorkoutSummariesErrors, ThrowOnError> => (options?.client ?? client).get<ListWorkoutSummariesResponses, ListWorkoutSummariesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Host-plonkout_sid',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/workouts/summaries',
     ...options
 });
 

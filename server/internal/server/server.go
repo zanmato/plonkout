@@ -132,7 +132,7 @@ func New(deps Deps) (*Server, error) {
 		mux.Handle("/", web.SPA(cfg.Frontend.Path))
 	}
 
-	return &Server{api: humaAPI, handler: securityHeaders(mux)}, nil
+	return &Server{api: humaAPI, handler: securityHeaders(web.Gzip(mux))}, nil
 }
 
 // authenticator accepts either credential a request can carry: the web

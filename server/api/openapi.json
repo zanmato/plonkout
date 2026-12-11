@@ -901,6 +901,105 @@
         ],
         "type": "object"
       },
+      "ExerciseRecords": {
+        "additionalProperties": false,
+        "properties": {
+          "exerciseId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "records": {
+            "description": "By rep count, then arm.",
+            "items": {
+              "$ref": "#/components/schemas/RepRecord"
+            },
+            "type": "array"
+          },
+          "singleArm": {
+            "description": "Records are kept per arm.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "singleArm",
+          "records"
+        ],
+        "type": "object"
+      },
+      "ExerciseSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "displayType": {
+            "enum": [
+              "reps",
+              "time"
+            ],
+            "type": "string"
+          },
+          "exerciseId": {
+            "type": "string"
+          },
+          "intensity": {
+            "enum": [
+              "heavy",
+              "light",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "muscleGroup": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sets": {
+            "description": "Working sets with something logged. Warm ups and empty sets are left out.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "singleArm": {
+            "type": "boolean"
+          },
+          "topSets": {
+            "description": "The best working set, one per arm on single arm exercises, left before right.",
+            "items": {
+              "$ref": "#/components/schemas/TopSet"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "strength",
+              "cardio"
+            ],
+            "type": "string"
+          },
+          "volume": {
+            "description": "Weight times reps over the working sets.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "muscleGroup",
+          "type",
+          "displayType",
+          "singleArm",
+          "intensity",
+          "sets",
+          "volume",
+          "topSets"
+        ],
+        "type": "object"
+      },
       "Export": {
         "additionalProperties": false,
         "properties": {
@@ -1222,6 +1321,66 @@
           "status",
           "version",
           "database"
+        ],
+        "type": "object"
+      },
+      "History": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntry"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "The name as it was asked for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "entries"
+        ],
+        "type": "object"
+      },
+      "HistoryEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "intensity": {
+            "enum": [
+              "heavy",
+              "light",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutSet"
+            },
+            "type": "array"
+          },
+          "started": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "workoutId": {
+            "type": "string"
+          },
+          "workoutName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workoutId",
+          "workoutName",
+          "started",
+          "intensity",
+          "sets"
         ],
         "type": "object"
       },
@@ -2191,6 +2350,30 @@
         ],
         "type": "object"
       },
+      "Records": {
+        "additionalProperties": false,
+        "properties": {
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseRecords"
+            },
+            "type": "array"
+          },
+          "years": {
+            "description": "Years a standing record was set in, newest first.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "years",
+          "exercises"
+        ],
+        "type": "object"
+      },
       "RenameBody": {
         "additionalProperties": false,
         "properties": {
@@ -2218,6 +2401,44 @@
         },
         "required": [
           "sessionIds"
+        ],
+        "type": "object"
+      },
+      "RepRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "arm": {
+            "description": "left or right, empty for sets of both arms or no arm.",
+            "enum": [
+              "",
+              "left",
+              "right"
+            ],
+            "type": "string"
+          },
+          "date": {
+            "description": "When the workout that set it started.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "reps": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "weight": {
+            "format": "double",
+            "type": "number"
+          },
+          "workoutId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reps",
+          "arm",
+          "weight",
+          "date",
+          "workoutId"
         ],
         "type": "object"
       },
@@ -2870,6 +3091,57 @@
         ],
         "type": "object"
       },
+      "TopSet": {
+        "additionalProperties": false,
+        "properties": {
+          "arm": {
+            "description": "left or right on single arm exercises, empty otherwise.",
+            "enum": [
+              "",
+              "left",
+              "right"
+            ],
+            "type": "string"
+          },
+          "distance": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "record": {
+            "description": "Heavier than every earlier working set of the exercise and arm with as many reps or more.",
+            "type": "boolean"
+          },
+          "reps": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "time": {
+            "type": "string"
+          },
+          "weight": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "arm",
+          "weight",
+          "reps",
+          "time",
+          "distance",
+          "record"
+        ],
+        "type": "object"
+      },
       "Totals": {
         "additionalProperties": false,
         "properties": {
@@ -3151,6 +3423,25 @@
         ],
         "type": "object"
       },
+      "WorkoutPage": {
+        "additionalProperties": false,
+        "properties": {
+          "next": {
+            "description": "Pass as cursor for the next page. Missing on the last page.",
+            "type": "string"
+          },
+          "workouts": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "workouts"
+        ],
+        "type": "object"
+      },
       "WorkoutSet": {
         "additionalProperties": false,
         "properties": {
@@ -3231,6 +3522,51 @@
           "rpe",
           "arm",
           "notes"
+        ],
+        "type": "object"
+      },
+      "WorkoutSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "durationSeconds": {
+            "description": "Seconds from start to end, null until the workout has ended.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ended": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSummary"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "started": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "started",
+          "ended",
+          "durationSeconds",
+          "exercises"
         ],
         "type": "object"
       },
@@ -5175,6 +5511,172 @@
           }
         ],
         "summary": "Add an exercise",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/api/exercises/history": {
+      "get": {
+        "description": "For each name, every workout that logged it, newest first, with its sets. Names match without regard to case. Used for last time, records and % of max while logging.",
+        "operationId": "get-exercise-history",
+        "parameters": [
+          {
+            "description": "An exercise name, repeat for more.",
+            "explode": true,
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "An exercise name, repeat for more.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Leave this workout out, usually the one being edited.",
+            "explode": false,
+            "in": "query",
+            "name": "excludeWorkoutId",
+            "schema": {
+              "description": "Leave this workout out, usually the one being edited.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/History"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every time some exercises were logged",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/api/exercises/records": {
+      "get": {
+        "description": "Per exercise, rep count and arm, the heaviest weight done for that many reps or more, from working sets. With a year, only rep counts with a record set that year.",
+        "operationId": "get-records",
+        "parameters": [
+          {
+            "description": "Only records set this year (UTC).",
+            "explode": false,
+            "in": "query",
+            "name": "year",
+            "schema": {
+              "description": "Only records set this year (UTC).",
+              "format": "int64",
+              "maximum": 3000,
+              "minimum": 1900,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Records"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rep max records",
         "tags": [
           "exercises"
         ]
@@ -8324,6 +8826,114 @@
           }
         ],
         "summary": "The most recent workout with a name",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/api/workouts/summaries": {
+      "get": {
+        "description": "Each workout with its duration and, per exercise, the working set count, the top set (per arm on single arm exercises) and whether it was a record. Page with the next cursor of the previous answer. Narrow with from (inclusive) and to (exclusive).",
+        "operationId": "list-workout-summaries",
+        "parameters": [
+          {
+            "description": "Only workouts started at or after this time.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "Only workouts started at or after this time.",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only workouts started before this time.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "Only workouts started before this time.",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The next cursor of the previous page.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The next cursor of the previous page.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "At most this many workouts, 30 when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "At most this many workouts, 30 when left out.",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A page of workouts in brief, newest first",
         "tags": [
           "workouts"
         ]

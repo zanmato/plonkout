@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   buildExerciseHistory,
+  buildExerciseIndex,
+  historyFromResponse,
   getMaxWeight,
   getBestRepsAtWeight,
   getBestEstimated1RM,
@@ -179,5 +181,69 @@ describe("isLoggedSet", () => {
     expect(isLoggedSet({ weight: 0, reps: 0, time: "00:00", distance: 0 })).toBe(false);
     expect(isLoggedSet({ weight: null, reps: null, time: "0:30", distance: null })).toBe(true);
     expect(isLoggedSet({ weight: null, reps: null, time: "", distance: 1.5 })).toBe(true);
+  });
+});
+
+describe("buildExerciseIndex", () => {
+  const arms = [null, "", "left", "right", "both"] as const;
+  const intensities: (Intensity | null)[] = [null, "heavy", "light"];
+  const weights = [20, 25, 40, 70, 100, 102.5, 999];
+  const excludes = [null, "w1", "w3"];
+
+  it("answers like the scanning lookups for every scope", () => {
+    for (const name of ["Bench Press", "Wrist Curl"]) {
+      const entries = history.get(name)!;
+      for (const excludeWorkoutId of excludes) {
+        const index = buildExerciseIndex(entries, excludeWorkoutId);
+        for (const arm of arms) {
+          expect(index.maxWeight(arm)).toBe(getMaxWeight(entries, { arm, excludeWorkoutId }));
+          for (const intensity of intensities) {
+            for (const weight of weights) {
+              expect(index.bestReps(weight, arm, intensity)).toBe(
+                getBestRepsAtWeight(entries, weight, { arm, intensity, excludeWorkoutId }),
+              );
+            }
+          }
+        }
+        for (const intensity of intensities) {
+          expect(index.lastEntry(intensity)).toBe(getLastEntry(entries, { intensity, excludeWorkoutId }));
+        }
+      }
+    }
+  });
+
+  it("answers nothing for no history", () => {
+    const index = buildExerciseIndex(undefined);
+    expect(index.maxWeight()).toBe(0);
+    expect(index.bestReps(100)).toBeNull();
+    expect(index.lastEntry()).toBeNull();
+  });
+});
+
+describe("historyFromResponse", () => {
+  it("keys the server's history by the names asked for", () => {
+    const history = historyFromResponse([
+      {
+        name: "Bench Press",
+        entries: [
+          {
+            workoutId: "w3",
+            workoutName: "Push",
+            started: "2024-01-08T10:00:00Z",
+            intensity: "heavy",
+            sets: [],
+          },
+        ],
+      },
+      { name: "Nothing", entries: [] },
+    ]);
+    expect(history.get("Bench Press")![0]).toEqual({
+      workoutId: "w3",
+      workoutName: "Push",
+      date: new Date("2024-01-08T10:00:00Z"),
+      intensity: "heavy",
+      sets: [],
+    });
+    expect(history.get("Nothing")).toEqual([]);
   });
 });

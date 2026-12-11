@@ -39,7 +39,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { Workout } from '@/types/domain';
+import type { DateLike } from '@/types/domain';
 
 type CalendarDay =
   | { type: 'empty'; day?: undefined; hasWorkout?: undefined }
@@ -51,7 +51,7 @@ type CalendarRow =
 
 const props = defineProps<{
   monthYear: string;
-  workouts: Workout[];
+  workouts: { started: DateLike }[];
 }>();
 
 const { t } = useI18n();

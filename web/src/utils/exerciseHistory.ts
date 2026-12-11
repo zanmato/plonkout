@@ -5,7 +5,15 @@
  * that the UI never has to rescan every workout per set.
  */
 
-import type { Arm, ExerciseType, Id, Intensity, Workout, WorkoutSet } from "@/types/domain";
+import type {
+  Arm,
+  ExerciseHistoryResponse,
+  ExerciseType,
+  Id,
+  Intensity,
+  Workout,
+  WorkoutSet,
+} from "@/types/domain";
 
 export const INTENSITIES: Intensity[] = ["heavy", "light"];
 
@@ -99,6 +107,95 @@ export function buildExerciseHistory(
   }
 
   return history;
+}
+
+/**
+ * Build the same index from the server's per exercise history, keyed by the
+ * names as they were asked for.
+ */
+export function historyFromResponse(
+  responses: ReadonlyArray<ExerciseHistoryResponse>,
+): ExerciseHistory {
+  const history: ExerciseHistory = new Map();
+  for (const response of responses) {
+    history.set(
+      response.name,
+      response.entries.map((entry) => ({
+        workoutId: entry.workoutId,
+        workoutName: entry.workoutName,
+        date: new Date(entry.started),
+        intensity: entry.intensity ?? null,
+        sets: entry.sets,
+      })),
+    );
+  }
+  return history;
+}
+
+/** The arms a lookup can ask for, "" standing for no arm in particular */
+const SCOPE_ARMS = ["", "left", "right", "both"] as const;
+
+/**
+ * Lookups over one exercise's history, answered from tables built once. The
+ * answers match the scanning functions below for the same scope.
+ */
+export interface ExerciseIndex {
+  /** Heaviest working weight for the arm, like getMaxWeight */
+  maxWeight(arm?: Arm | null): number;
+  /** Best reps at an exact weight, like getBestRepsAtWeight */
+  bestReps(
+    weight: number | null | undefined,
+    arm?: Arm | null,
+    intensity?: Intensity | null,
+  ): number | null;
+  /** The newest entry with a logged working set, like getLastEntry without an arm */
+  lastEntry(intensity?: Intensity | null): HistoryEntry | null;
+}
+
+/**
+ * Index an exercise's entries, optionally leaving one workout out. Built once
+ * per load, so typing a weight looks up a table instead of rescanning every
+ * set of every workout.
+ */
+export function buildExerciseIndex(
+  entries: HistoryEntry[] | null | undefined,
+  excludeWorkoutId: Id | null = null,
+): ExerciseIndex {
+  const max = new Map<string, number>();
+  const reps = new Map<string, number>();
+  const last = new Map<string, HistoryEntry>();
+
+  for (const entry of filterEntries(entries, { excludeWorkoutId })) {
+    const intensities = entry.intensity ? ["", entry.intensity] : [""];
+    for (const set of entry.sets) {
+      if (!isWorkingSet(set)) continue;
+      if (isLoggedSet(set)) {
+        for (const intensity of intensities) {
+          if (!last.has(intensity)) last.set(intensity, entry);
+        }
+      }
+      const weight = Number(set.weight) || 0;
+      const count = Number(set.reps) || 0;
+      for (const arm of SCOPE_ARMS) {
+        if (!isArmCompatible(arm || null, set.arm)) continue;
+        if (weight > (max.get(arm) ?? 0)) max.set(arm, weight);
+        if (weight <= 0 || count <= 0) continue;
+        for (const intensity of intensities) {
+          const key = `${arm}|${intensity}|${weight}`;
+          if (count > (reps.get(key) ?? 0)) reps.set(key, count);
+        }
+      }
+    }
+  }
+
+  return {
+    maxWeight: (arm) => max.get(arm || "") ?? 0,
+    bestReps: (weight, arm, intensity) => {
+      if (!weight || weight <= 0) return null;
+      return reps.get(`${arm || ""}|${intensity || ""}|${Number(weight)}`) ?? null;
+    },
+    lastEntry: (intensity) => last.get(intensity || "") ?? null,
+  };
 }
 
 /**

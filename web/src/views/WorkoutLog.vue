@@ -86,6 +86,8 @@
         :items="flattenedItems"
         :min-item-size="70"
         class="h-full pb-4"
+        emit-update
+        @update="onScrollerUpdate"
       >
         <template #default="{ item, index, active }">
           <DynamicScrollerItem
@@ -189,12 +191,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
+import { ref, shallowRef, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
 import { DynamicScroller, DynamicScrollerItem } from "vue3-virtual-scroller";
-import { getWorkouts, saveWorkout } from "@/api/data";
+import { getWorkout, getWorkoutSummaries, saveWorkout } from "@/api/data";
 import { getQueue } from "@/api/plans";
 import { usePlanSession } from "@/composables/usePlanSession";
 import { copyExercise } from "@/utils/copyExercise";
@@ -209,11 +211,12 @@ import type {
   QueueEntry,
   Workout,
   WorkoutSet,
+  WorkoutSummary,
 } from "@/types/domain";
 
 interface MonthGroup {
   monthYear: string;
-  workouts: Workout[];
+  workouts: WorkoutSummary[];
   sortDate: Date;
 }
 
@@ -224,7 +227,7 @@ interface HeaderItem {
   count: number;
 }
 
-type WorkoutItem = Workout & { type: "workout" };
+type WorkoutItem = WorkoutSummary & { type: "workout" };
 
 /** Rows of the virtual scroller, a month header or a workout */
 type LogItem = HeaderItem | WorkoutItem;
@@ -238,8 +241,16 @@ const { start, starting } = usePlanSession();
 useHead({
   title: () => t("workout.title"),
 });
-const workouts = ref<Workout[]>([]);
+// Workouts in brief, newest first, a page at a time. Read only.
+const workouts = shallowRef<WorkoutSummary[]>([]);
 const loading = ref(true);
+const loadingMore = ref(false);
+// Where the next page starts, undefined once everything is loaded
+let nextCursor: string | undefined;
+// Workouts from here on are loaded already, see loadPage
+let loadedFrom: Date | undefined;
+
+const PAGE_SIZE = 50;
 const expandedMonths = ref(new Set<string>());
 const nextPlanned = ref<QueueEntry | null>(null);
 
@@ -311,21 +322,67 @@ const flattenedItems = computed<LogItem[]>(() => {
 });
 
 /**
- * Load workouts from database
+ * Load the next page of workouts. A page ends in the middle of a month, so
+ * the rest of that month comes along and its header counts every workout.
+ * The following page then starts before that month.
+ */
+async function loadPage() {
+  const page = await getWorkoutSummaries({
+    cursor: nextCursor,
+    to: loadedFrom,
+    limit: PAGE_SIZE,
+  });
+  let loaded = page.workouts;
+  nextCursor = page.next;
+  const last = loaded.at(-1);
+  if (nextCursor && last) {
+    const started = new Date(last.started);
+    const monthStart = new Date(started.getFullYear(), started.getMonth(), 1);
+    const rest = await getWorkoutSummaries({
+      cursor: nextCursor,
+      from: monthStart,
+      limit: 500,
+    });
+    loaded = [...loaded, ...rest.workouts];
+    loadedFrom = monthStart;
+  }
+  workouts.value = [...workouts.value, ...loaded];
+}
+
+/**
+ * Load the first page of workouts
  */
 async function loadWorkouts() {
   try {
     loading.value = true;
-    const data = await getWorkouts();
-    // Sort workouts by started date (newest first)
-    workouts.value = data.sort(
-      (a, b) => new Date(b.started).getTime() - new Date(a.started).getTime(),
-    );
+    nextCursor = undefined;
+    loadedFrom = undefined;
+    workouts.value = [];
+    await loadPage();
   } catch (error) {
     console.error(t("workout.loadError"), error);
   } finally {
     loading.value = false;
   }
+}
+
+/**
+ * Load more workouts as the end of the list comes into view
+ */
+async function loadMore() {
+  if (!nextCursor || loadingMore.value || loading.value) return;
+  try {
+    loadingMore.value = true;
+    await loadPage();
+  } catch (error) {
+    console.error(t("workout.loadError"), error);
+  } finally {
+    loadingMore.value = false;
+  }
+}
+
+function onScrollerUpdate(_start: number, end: number) {
+  if (end >= flattenedItems.value.length - 5) loadMore();
 }
 
 /**
@@ -379,7 +436,15 @@ function createNewSet(): WorkoutSet {
 /**
  * Quickly duplicate a workout and open the copy for editing
  */
-async function duplicateWorkout(workout: Workout) {
+async function duplicateWorkout(summary: WorkoutSummary) {
+  const workout = await getWorkout(summary.id).catch((error) => {
+    console.error("Error loading the workout to duplicate:", error);
+    return undefined;
+  });
+  if (!workout) {
+    showError(t("workout.duplicateError"));
+    return;
+  }
   const duplicatedWorkout: Workout = {
     name: workout.name || "",
     started: new Date(),
@@ -421,92 +486,26 @@ function formatWorkoutDate(date: DateLike): string {
  * Get workout summary (exercises and sets)
  * @returns Array of exercise summary strings
  */
-function getWorkoutSummary(workout: Workout): string[] {
-  if (!workout.exercises || workout.exercises.length === 0) {
-    return [t("workout.summary.noExercises")];
-  }
-
-  // Create a summary for each exercise showing individual set counts or time for cardio
-  const exerciseSummaries = workout.exercises
-    .map((exercise) => {
-      const regularSets = exercise.sets
-        ? exercise.sets.filter((set) => set.type !== "warmup")
-        : [];
-
-      if (regularSets.length === 0) {
-        return null; // Skip exercises with no regular sets
-      }
-
-      // Check if this is a cardio exercise (has time instead of reps)
-      const isCardio =
-        exercise.type === "cardio" ||
-        (regularSets.length > 0 && regularSets[0]!.time && !regularSets[0]!.reps);
-
-      if (isCardio) {
-        // Calculate total time for cardio exercises
-        const totalMinutes = regularSets.reduce((total, set) => {
-          if (set.time) {
-            // Parse time format (could be "30m", "1h 30m", "90", etc.)
-            const timeStr = set.time.toString();
-            let minutes: number;
-
-            if (timeStr.includes("h") && timeStr.includes("m")) {
-              // Format: "1h 30m"
-              const hours = parseInt(timeStr.match(/(\d+)h/)?.[1] || "0");
-              const mins = parseInt(timeStr.match(/(\d+)m/)?.[1] || "0");
-              minutes = hours * 60 + mins;
-            } else if (timeStr.includes("h")) {
-              // Format: "1h"
-              const hours = parseInt(timeStr.match(/(\d+)h/)?.[1] || "0");
-              minutes = hours * 60;
-            } else if (timeStr.includes("m")) {
-              // Format: "30m"
-              minutes = parseInt(timeStr.match(/(\d+)m/)?.[1] || "0");
-            } else {
-              // Assume it's just minutes as a number
-              minutes = parseInt(timeStr) || 0;
-            }
-
-            return total + minutes;
-          }
-          return total;
-        }, 0);
-
-        if (totalMinutes > 0) {
-          const hours = Math.floor(totalMinutes / 60);
-          const mins = totalMinutes % 60;
-
-          let timeDisplay: string;
-          if (hours > 0 && mins > 0) {
-            timeDisplay = `${hours}h ${mins}m`;
-          } else if (hours > 0) {
-            timeDisplay = `${hours}h`;
-          } else {
-            timeDisplay = `${mins}m`;
-          }
-
-          return `${timeDisplay} of ${exercise.name}`;
-        }
-      }
-
-      // For strength exercises, show set count
-      return t("workout.summary.singleExercise", {
-        totalSets: regularSets.length,
+function getWorkoutSummary(workout: WorkoutSummary): string[] {
+  const summaries = workout.exercises
+    // Exercises with no working set logged are left out
+    .filter((exercise) => exercise.sets > 0)
+    .map((exercise) =>
+      t("workout.summary.singleExercise", {
+        totalSets: exercise.sets,
         exerciseName: exercise.name,
-      });
-    })
-    .filter((summary): summary is string => Boolean(summary)); // Remove null entries
-
-  return exerciseSummaries.length > 0
-    ? exerciseSummaries
-    : [t("workout.summary.noExercises")];
+      }),
+    );
+  return summaries.length > 0 ? summaries : [t("workout.summary.noExercises")];
 }
 
 /**
  * Get workout duration as localized string
  * @returns Duration string like "3h 30m" or null
  */
-function getWorkoutDuration(workout: Workout): string | null {
+function getWorkoutDuration(
+  workout: Pick<WorkoutSummary, "started" | "ended">,
+): string | null {
   if (!workout.started || !workout.ended) {
     return null;
   }

@@ -10,9 +10,12 @@ import type {
   Exercise,
   ExerciseDraft,
   Id,
+  ExerciseHistoryResponse,
+  Records,
   Workout,
   WorkoutExercise,
   WorkoutSet,
+  WorkoutSummary,
   WorkoutTemplate,
 } from "@/types/domain";
 import type { Result, Template, Workout as ApiWorkout } from "./gen/types.gen";
@@ -80,6 +83,70 @@ function fromApi(workout: ApiWorkout): Workout {
 
 export async function getWorkouts(): Promise<Workout[]> {
   return (await unwrap(sdk.listWorkouts())).map(fromApi);
+}
+
+export interface SummaryQuery {
+  from?: Date;
+  to?: Date;
+  cursor?: string;
+  limit?: number;
+}
+
+export interface SummaryPage {
+  workouts: WorkoutSummary[];
+  /** The cursor of the next page, undefined on the last one. */
+  next?: string;
+}
+
+/** A page of workouts in brief, newest first. */
+export async function getWorkoutSummaries(query: SummaryQuery = {}): Promise<SummaryPage> {
+  const page = await unwrap(
+    sdk.listWorkoutSummaries({
+      query: {
+        ...(query.from ? { from: iso(query.from) } : {}),
+        ...(query.to ? { to: iso(query.to) } : {}),
+        ...(query.cursor ? { cursor: query.cursor } : {}),
+        ...(query.limit ? { limit: query.limit } : {}),
+      },
+    }),
+  );
+  return { workouts: page.workouts, next: page.next };
+}
+
+/** Every workout in brief, newest first, a page at a time. */
+export async function getAllWorkoutSummaries(
+  query: Omit<SummaryQuery, "cursor" | "limit"> = {},
+): Promise<WorkoutSummary[]> {
+  const all: WorkoutSummary[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await getWorkoutSummaries({ ...query, cursor, limit: 500 });
+    all.push(...page.workouts);
+    cursor = page.next;
+  } while (cursor);
+  return all;
+}
+
+/**
+ * Every time these exercises were logged, newest first, one answer per name
+ * in the order asked. Names match without regard to case.
+ */
+export async function getExerciseHistory(
+  names: string[],
+  excludeWorkoutId: Id | null = null,
+): Promise<ExerciseHistoryResponse[]> {
+  const unique = [...new Set(names.filter(Boolean))];
+  if (unique.length === 0) return [];
+  return unwrap(
+    sdk.getExerciseHistory({
+      query: { name: unique, ...(excludeWorkoutId ? { excludeWorkoutId } : {}) },
+    }),
+  );
+}
+
+/** Standing rep max records, only those of a year when one is given. */
+export async function getRecords(year?: number): Promise<Records> {
+  return unwrap(sdk.getRecords({ query: year ? { year } : {} }));
 }
 
 export async function getWorkout(id: Id): Promise<Workout | undefined> {

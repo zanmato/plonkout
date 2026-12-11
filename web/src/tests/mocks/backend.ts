@@ -27,6 +27,7 @@ import type {
 } from "@/api/gen/types.gen";
 import type { DateLike } from "@/types/domain";
 import { foodBackend, foodHandlers, type FoodBackendSeed } from "./foodBackend";
+import { exerciseHistory, records, workoutPage } from "./workoutViews";
 
 /** Origin the API is served from in tests. Node's fetch needs absolute URLs. */
 export const API = "http://localhost";
@@ -543,6 +544,22 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json(clone(workouts));
   }),
 
+  http.get(url("/workouts/summaries"), ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const limit = params.get("limit");
+    if (limit !== null && !(Number(limit) >= 1 && Number(limit) <= 500)) {
+      return invalid(["query.limit must be between 1 and 500"]);
+    }
+    const page = workoutPage(state.workouts, {
+      from: params.get("from"),
+      to: params.get("to"),
+      cursor: params.get("cursor"),
+      limit: limit === null ? undefined : Number(limit),
+    });
+    if (!page) return problem(422, "invalid_cursor", "the cursor is not one this list handed out");
+    return HttpResponse.json(clone(page));
+  }),
+
   http.get(url("/workouts/latest"), ({ request }) => {
     const params = new URL(request.url).searchParams;
     const name = params.get("name");
@@ -606,6 +623,20 @@ export const handlers: HttpHandler[] = [
   }),
 
   // Exercises
+
+  http.get(url("/exercises/history"), ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const names = params.getAll("name");
+    if (names.length === 0 || names.length > 50) return invalid(["query.name needs 1 to 50 names"]);
+    return HttpResponse.json(
+      clone(exerciseHistory(state.workouts, names, params.get("excludeWorkoutId"))),
+    );
+  }),
+
+  http.get(url("/exercises/records"), ({ request }) => {
+    const year = new URL(request.url).searchParams.get("year");
+    return HttpResponse.json(clone(records(state.workouts, year ? Number(year) : null)));
+  }),
 
   http.get(url("/exercises"), () =>
     HttpResponse.json(clone([...state.exercises].sort(byMuscleGroupThenName))),
