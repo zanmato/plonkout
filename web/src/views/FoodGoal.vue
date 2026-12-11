@@ -1,5 +1,5 @@
 <template>
-  <div class="food-goal h-full flex flex-col">
+  <div class="food-goal flex-1 flex flex-col">
     <NeoHeader :title="t('food.goal.title')">
       <template #left>
         <NeoButton variant="primary" size="sm" data-testid="back-button" @click="router.push({ name: 'food' })">
@@ -8,7 +8,7 @@
       </template>
     </NeoHeader>
 
-    <div class="flex-1 overflow-y-auto hide-scrollbar p-4">
+    <div class="flex-1 p-4">
       <div v-if="loading" class="flex items-center justify-center h-32">
         <div class="text-gray-500">{{ t("common.loading") }}</div>
       </div>

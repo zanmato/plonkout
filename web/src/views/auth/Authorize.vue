@@ -1,6 +1,6 @@
 <template>
-  <div class="h-full overflow-auto bg-gray-100 dark:bg-zinc-800 safe-area-top">
-    <div class="max-w-md mx-auto p-6 flex flex-col gap-6 min-h-full justify-center">
+  <div class="flex-1 flex flex-col bg-gray-100 dark:bg-zinc-800 safe-area-top">
+    <div class="max-w-md w-full mx-auto p-6 flex flex-col gap-6 flex-1 justify-center">
       <div class="text-center">
         <span class="material-icons text-6xl text-purple-500">link</span>
         <h1 class="text-2xl font-black text-black dark:text-white mt-2">{{ t("oauth.title") }}</h1>

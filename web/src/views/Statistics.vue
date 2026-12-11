@@ -1,5 +1,5 @@
 <template>
-  <div class="statistics h-full flex flex-col">
+  <div class="statistics flex-1 flex flex-col">
     <!-- Header -->
     <NeoHeader :title="t('statistics.title')">
       <template #left>
@@ -12,7 +12,7 @@
     </NeoHeader>
 
     <!-- Content -->
-    <div class="flex-1 overflow-auto hide-scrollbar">
+    <div class="flex-1">
       <!-- Overview or records -->
       <div class="grid grid-cols-2 gap-2 px-4 pt-4" role="tablist">
         <NeoButton

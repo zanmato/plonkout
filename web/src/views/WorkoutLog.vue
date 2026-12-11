@@ -1,5 +1,5 @@
 <template>
-  <div class="workout-log h-full flex flex-col">
+  <div class="workout-log flex-1 flex flex-col">
     <!-- Header -->
     <NeoHeader :title="t('workout.title')">
       <template #left>
@@ -78,7 +78,7 @@
     </div>
 
     <!-- Content -->
-    <div class="flex-1 overflow-hidden mt-4">
+    <div class="flex-1 mt-4">
       <div v-if="loading" class="flex items-center justify-center h-32">
         <div class="text-gray-500">{{ t("workout.loading") }}</div>
       </div>
@@ -97,7 +97,8 @@
         ref="scroller"
         :items="flattenedItems"
         :min-item-size="70"
-        class="h-full pb-4"
+        page-mode
+        class="pb-4"
       >
         <template #default="{ item, index, active }">
           <DynamicScrollerItem
@@ -210,7 +211,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, shallowRef, onMounted, computed, nextTick, useTemplateRef, watch } from "vue";
+import { ref, shallowRef, onMounted, onUnmounted, computed, nextTick, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
@@ -429,26 +430,22 @@ async function loadMore() {
   onListScroll();
 }
 
-// DynamicScroller hands every listener given to it on as a broken onOn*
-// handler, so the list's own scrolling is listened to instead of @update
+// The list scrolls with the page, so a tap on the iOS status bar brings it
+// back to the top. DynamicScroller hands every listener given to it on as a
+// broken onOn* handler, so the window's scrolling is listened to instead of
+// the scroller's @update.
 const scroller = useTemplateRef<{ $el: HTMLElement }>("scroller");
 /** About five rows from the end */
 const NEAR_END_PX = 5 * 70;
 
 function onListScroll() {
-  const el = scroller.value?.$el;
-  if (!el) return;
-  if (el.scrollTop + el.clientHeight >= el.scrollHeight - NEAR_END_PX) void loadMore();
+  if (!scroller.value?.$el) return;
+  const page = document.documentElement;
+  if (window.scrollY + window.innerHeight >= page.scrollHeight - NEAR_END_PX) void loadMore();
 }
 
-watch(
-  () => scroller.value?.$el,
-  (el, old) => {
-    old?.removeEventListener("scroll", onListScroll);
-    el?.addEventListener("scroll", onListScroll, { passive: true });
-  },
-  { flush: "post" },
-);
+window.addEventListener("scroll", onListScroll, { passive: true });
+onUnmounted(() => window.removeEventListener("scroll", onListScroll));
 
 /**
  * Fold a month's workouts away, or open them again

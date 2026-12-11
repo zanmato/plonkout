@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full overflow-auto bg-gray-100 dark:bg-zinc-800 safe-area-top">
+  <div class="flex-1 flex flex-col bg-gray-100 dark:bg-zinc-800 safe-area-top">
     <div class="max-w-md mx-auto p-6 flex flex-col gap-6">
       <div class="flex items-center gap-3">
         <NeoButton v-if="!codes" variant="overlay" size="sm" icon-only @click="back">

@@ -125,3 +125,15 @@ config.global.mocks = {};
 
 // Export router mocks for test use
 export { mockPush, mockReplace };
+
+// jsdom does not scroll. The document is the app's scroller, so scrolling it
+// moves window.scrollY like a browser would, for the code that reads it.
+Object.defineProperty(window, "scrollTo", {
+  configurable: true,
+  writable: true,
+  value: (x: number | ScrollToOptions, y?: number) => {
+    const top = typeof x === "number" ? (y ?? 0) : (x.top ?? window.scrollY);
+    Object.defineProperty(window, "scrollY", { configurable: true, value: top });
+    window.dispatchEvent(new Event("scroll"));
+  },
+});

@@ -4,7 +4,7 @@
       An opaque fixed strip under the status bar, in the header's color. iOS 26
       draws its own fading blur over the top of a home screen web app unless a
       fixed element sits at the edge, in which case it extends that element's
-      solid color instead. The header scrolls with its view, so it cannot be it.
+      solid color instead. The header sticks under it but is not at the edge.
       See .status-bar-backdrop for its height. It only covers the status bar
       and the header's top padding, where nothing is tappable.
     -->
@@ -13,8 +13,15 @@
       aria-hidden="true"
     ></div>
 
-    <!-- Main content area -->
-    <main class="flex-1 overflow-hidden bg-gray-100 dark:bg-zinc-800">
+    <!--
+      The document scrolls, not a box inside the page, so a tap on the iOS
+      status bar scrolls back to the top. Views stick their header to the top
+      and leave room at the bottom for the docked tabs.
+    -->
+    <main
+      class="flex-1 flex flex-col bg-gray-100 dark:bg-zinc-800"
+      :style="showTabs ? { paddingBottom: 'var(--dock-height, 0px)' } : undefined"
+    >
       <!--
         Keyed per page so moving between two pages of the same view, such as
         a workout and a template in the editor, starts the view afresh
@@ -26,12 +33,13 @@
     <!-- Toast notifications -->
     <VoltToast />
 
+    <!-- Docked at the bottom of the screen, its height kept in --dock-height -->
+    <div v-if="showTabs" ref="dock" class="fixed inset-x-0 bottom-0 z-30" data-testid="app-dock">
     <!-- Rest between sets, docked above the tabs so it shows on every page -->
-    <RestBar v-if="showTabs" />
+    <RestBar />
 
     <!-- Bottom tab navigation, hidden on the sign in pages -->
     <nav
-      v-if="showTabs"
       class="border-t-2 border-black bg-white dark:bg-zinc-800 dark:text-white safe-area-bottom"
       style="box-shadow: 0 -4px 0px black"
     >
@@ -52,11 +60,12 @@
         </router-link>
       </div>
     </nav>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
@@ -255,19 +264,29 @@ watch(needRefresh, (needRefresh) => {
   }
 });
 
+// iOS does not always give the page its height back when the keyboard is
+// dismissed, so the visible height is followed and a reflow forced
 function handleViewportChange() {
-  // Update a CSS custom property that you can use alongside or instead of dvh
-  document.documentElement.style.setProperty(
-    "--actual-viewport-height",
-    `${window.visualViewport!.height}px`
-  );
-
-  // Force dvh recalculation by triggering a reflow
+  document.documentElement.style.setProperty("--actual-viewport-height", `${window.visualViewport!.height}px`);
   document.body.style.transform = "translateZ(0)";
   requestAnimationFrame(() => {
     document.body.style.transform = "";
   });
 }
+
+// The docked tabs and rest bar cover the bottom of the page, which keeps
+// that much room free below the content
+const dock = useTemplateRef<HTMLElement>("dock");
+const dockObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(followDock);
+function followDock() {
+  document.documentElement.style.setProperty("--dock-height", `${dock.value?.offsetHeight ?? 0}px`);
+}
+watch(dock, (el, old) => {
+  if (old) dockObserver?.unobserve(old);
+  if (el) dockObserver?.observe(el);
+  followDock();
+});
+onUnmounted(() => dockObserver?.disconnect());
 
 onMounted(() => {
   loadAppSettings();
@@ -281,7 +300,6 @@ onMounted(() => {
 
 <style scoped>
 .app-container {
-  height: 100dvh;
   min-height: var(--actual-viewport-height, 100dvh);
   display: flex;
   flex-direction: column;

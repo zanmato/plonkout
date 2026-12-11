@@ -1,5 +1,5 @@
 <template>
-  <div class="plan h-full flex flex-col">
+  <div class="plan flex-1 flex flex-col">
     <NeoHeader :title="t('plan.title')">
       <template #right>
         <!-- Assistants plan the training, this is how to connect one -->
@@ -20,7 +20,7 @@
     </NeoHeader>
     <ConnectAssistantSheet v-if="connectOpen" @close="connectOpen = false" />
 
-    <div class="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-6">
+    <div class="flex-1 p-4 space-y-6">
       <div v-if="loading" class="flex items-center justify-center h-32">
         <div class="text-gray-500">{{ t("common.loading") }}</div>
       </div>

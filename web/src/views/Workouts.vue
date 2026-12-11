@@ -1,5 +1,5 @@
 <template>
-  <div class="workouts h-full flex flex-col">
+  <div class="workouts flex-1 flex flex-col">
     <!-- Header -->
     <NeoHeader :title="t('tabs.templates')">
       <template #right>
@@ -19,7 +19,7 @@
     </NeoHeader>
 
     <!-- Content -->
-    <div class="flex-1 overflow-auto hide-scrollbar">
+    <div class="flex-1">
       <div v-if="loading" class="flex items-center justify-center h-32">
         <div class="text-gray-500">{{ t("workout.loading") }}</div>
       </div>

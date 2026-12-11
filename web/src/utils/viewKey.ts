@@ -27,3 +27,18 @@ export function nextViewKey(
   if (firstSave && from && from.name === to.name && !from.params.id && to.params.id) return current;
   return to.path;
 }
+
+/**
+ * Where the document scrolls after a navigation. A new view starts at the
+ * top, as each view did when it had its own scroll box. A view that stays,
+ * such as the Food day or the Statistics tab changing in the query, or the
+ * editor's first save, keeps its place.
+ */
+export function scrollAfterNavigation(
+  from: KeyedRoute,
+  to: KeyedRoute,
+  state: unknown = null,
+): { top: number } | false {
+  if (from.path === to.path) return false;
+  return nextViewKey(from.path, from, to, state) === from.path ? false : { top: 0 };
+}

@@ -1,5 +1,5 @@
 <template>
-  <div class="workout-edit h-full flex flex-col">
+  <div class="workout-edit flex-1 flex flex-col">
     <!-- Header -->
     <NeoHeader>
       <template #left>
@@ -90,7 +90,7 @@
     </BottomSheet>
 
     <!-- Content -->
-    <div class="flex-1 overflow-auto hide-scrollbar">
+    <div class="flex-1">
       <div class="p-4 space-y-6">
         <!-- Workout Details -->
         <NeoPanel class="space-y-6">
@@ -179,7 +179,7 @@
           >
             <!-- Sticky Exercise Header -->
             <div
-              class="sticky top-0 z-10 bg-nb-bg dark:bg-zinc-700 border-b-2 border-nb-border pb-4"
+              class="sticky top-(--header-height) z-10 bg-nb-bg dark:bg-zinc-700 border-b-2 border-nb-border pb-4"
             >
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">

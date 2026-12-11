@@ -11,6 +11,7 @@ import ToastService from "primevue/toastservice";
 import App from "@/App.vue";
 import { onUnauthorized } from "@/api";
 import { useAuth } from "@/composables/useAuth";
+import { scrollAfterNavigation } from "@/utils/viewKey";
 import "@/assets/css/app.css";
 import "vue3-virtual-scroller/dist/vue3-virtual-scroller.css";
 
@@ -105,6 +106,10 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
   routes,
+  // The document is the one scroller, so each new view starts at the top
+  scrollBehavior(to, from) {
+    return scrollAfterNavigation(from, to, window.history.state);
+  },
 });
 
 // Everything but the sign in pages needs a user. The user is loaded once and

@@ -535,13 +535,15 @@ describe("WorkoutLog.vue", () => {
       wrapper = createWrapper();
       await flushPromises();
 
-      // The list's own scrolling, as tall as a phone
-      const list = wrapper.findComponent({ name: "DynamicScroller" }).element as HTMLElement;
+      // The page scrolls, as tall as a phone, the list in page mode
+      expect(wrapper.findComponent({ name: "DynamicScroller" }).attributes("page-mode")).toBeDefined();
       const scrollTo = async (top: number) => {
-        Object.defineProperty(list, "clientHeight", { value: 700, configurable: true });
-        Object.defineProperty(list, "scrollHeight", { value: wrapper.vm.flattenedItems.length * 70, configurable: true });
-        list.scrollTop = top;
-        list.dispatchEvent(new Event("scroll"));
+        Object.defineProperty(window, "innerHeight", { value: 700, configurable: true });
+        Object.defineProperty(document.documentElement, "scrollHeight", {
+          value: wrapper.vm.flattenedItems.length * 70,
+          configurable: true,
+        });
+        window.scrollTo(0, top);
         await flushPromises();
       };
 

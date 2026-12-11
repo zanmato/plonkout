@@ -77,7 +77,7 @@
     </div>
 
     <!-- Connected apps -->
-    <div id="connected-apps" ref="connectedSection" class="scroll-mt-4">
+    <div id="connected-apps" ref="connectedSection" class="scroll-mt-[calc(var(--header-height,4rem)+1rem)]">
       <h4 class="text-base font-bold text-black dark:text-white mb-2">
         {{ t("settings.account.connectedApps") }}
       </h4>

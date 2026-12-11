@@ -1,5 +1,5 @@
 <template>
-  <div class="food h-full flex flex-col">
+  <div class="food flex-1 flex flex-col">
     <NeoHeader :title="t('food.title')">
       <template #right>
         <NeoButton variant="primary" size="sm" data-testid="goal-button" @click="router.push({ name: 'food-goal' })">
@@ -9,7 +9,7 @@
       </template>
     </NeoHeader>
 
-    <div class="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-4">
+    <div class="flex-1 p-4 space-y-4">
       <!-- Day picker -->
       <div class="flex items-center justify-between gap-3">
         <NeoButton
