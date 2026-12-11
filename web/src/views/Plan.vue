@@ -1,6 +1,24 @@
 <template>
   <div class="plan h-full flex flex-col">
-    <NeoHeader :title="t('plan.title')" />
+    <NeoHeader :title="t('plan.title')">
+      <template #right>
+        <!-- Assistants plan the training, this is how to connect one -->
+        <NeoButton
+          variant="secondary"
+          size="sm"
+          class="w-10 h-10 !px-0 !py-0"
+          :aria-label="t('assistant.title')"
+          :title="t('assistant.title')"
+          data-testid="connect-assistant-button"
+          @click="connectOpen = true"
+        >
+          <template #icon>
+            <McpLogo />
+          </template>
+        </NeoButton>
+      </template>
+    </NeoHeader>
+    <ConnectAssistantSheet v-if="connectOpen" @close="connectOpen = false" />
 
     <div class="flex-1 overflow-y-auto hide-scrollbar p-4 space-y-6">
       <div v-if="loading" class="flex items-center justify-center h-32">
@@ -315,6 +333,8 @@ import { complianceOf, doneSessions, type Compliance } from "@/utils/plan";
 import NeoHeader from "@/components/NeoHeader.vue";
 import NeoPanel from "@/components/NeoPanel.vue";
 import NeoButton from "@/components/NeoButton.vue";
+import McpLogo from "@/components/McpLogo.vue";
+import ConnectAssistantSheet from "@/components/ConnectAssistantSheet.vue";
 import PlannedExerciseList from "@/components/PlannedExerciseList.vue";
 import SessionActions from "@/components/SessionActions.vue";
 import SelectButton from "@/volt/SelectButton.vue";
@@ -328,6 +348,9 @@ import type {
 
 const router = useRouter();
 const { t, d } = useI18n();
+
+// The sheet on connecting an assistant
+const connectOpen = ref(false);
 const { showError } = useToast();
 const { weightUnit } = useUnits();
 const { start, starting } = usePlanSession();

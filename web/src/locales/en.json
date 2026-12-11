@@ -639,5 +639,15 @@
     "repMax": "{reps} rep max",
     "openStats": "Open the stats of {exercise}",
     "workingSets": "Records come from working sets, warm ups are left out."
+  },
+  "assistant": {
+    "title": "Connect an assistant",
+    "what": "Claude, ChatGPT and other assistants that support MCP can read your training and food diary and plan sessions for you.",
+    "address": "MCP address",
+    "copy": "Copy",
+    "copied": "Copied",
+    "step1": "In your assistant's settings, add this address as a custom connector.",
+    "step2": "Sign in with your passkey when asked, and allow access.",
+    "manage": "Disconnect assistants under connected apps in Settings"
   }
 }

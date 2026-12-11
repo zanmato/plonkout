@@ -77,10 +77,11 @@
     </div>
 
     <!-- Connected apps -->
-    <div>
+    <div id="connected-apps" ref="connectedSection" class="scroll-mt-4">
       <h4 class="text-base font-bold text-black dark:text-white mb-2">
         {{ t("settings.account.connectedApps") }}
       </h4>
+      <McpAddress class="mb-3" />
       <p v-if="apps.length === 0" class="text-sm text-black dark:text-white opacity-70">
         {{ t("settings.account.connectedAppsEmpty") }}
       </p>
@@ -170,6 +171,7 @@ import NeoButton from "@/components/NeoButton.vue";
 import NeoPanel from "@/components/NeoPanel.vue";
 import DestructiveButton from "@/components/DestructiveButton.vue";
 import RecoveryCodes from "@/components/RecoveryCodes.vue";
+import McpAddress from "@/components/McpAddress.vue";
 import type { ConnectedApp, Passkey } from "@/api";
 import { disconnectApp, listConnectedApps } from "@/api/oauth";
 import * as auth from "@/api/auth";
@@ -205,7 +207,15 @@ async function disconnect(id: string): Promise<void> {
   }
 }
 
-onMounted(() => refresh().catch((e) => showError(describeError(e, t))));
+const connectedSection = ref<HTMLElement | null>(null);
+
+onMounted(async () => {
+  await refresh().catch((e) => showError(describeError(e, t)));
+  // Linked to from the connect an assistant sheet
+  if (window.location.hash.endsWith("#connected-apps")) {
+    connectedSection.value?.scrollIntoView?.({ block: "start" });
+  }
+});
 
 async function add(): Promise<void> {
   busy.value = true;

@@ -260,6 +260,23 @@
         ],
         "type": "object"
       },
+      "ClientConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "mcpUrl": {
+            "description": "The address assistants connect to over MCP.",
+            "examples": [
+              "https://plonkout.example/mcp"
+            ],
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mcpUrl"
+        ],
+        "type": "object"
+      },
       "Comparison": {
         "additionalProperties": false,
         "properties": {
@@ -4800,6 +4817,39 @@
         "summary": "Save the passkey, create the account and sign in",
         "tags": [
           "account"
+        ],
+        "x-public": true
+      }
+    },
+    "/api/config": {
+      "get": {
+        "operationId": "get-client-config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientConfig"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "What the app needs to know about this server, such as the MCP address",
+        "tags": [
+          "system"
         ],
         "x-public": true
       }

@@ -102,7 +102,7 @@ func New(deps Deps) (*Server, error) {
 		Logger: deps.Logger,
 	})
 
-	system.Register(reg, deps.Pool, Version)
+	system.Register(reg, deps.Pool, Version, cfg.MCPResource())
 	account.Register(reg, accounts)
 	exercise.Register(reg, exercise.NewService(deps.Pool))
 	workout.Register(reg, workout.NewService(deps.Pool))

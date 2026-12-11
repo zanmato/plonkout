@@ -723,6 +723,7 @@ export const handlers: HttpHandler[] = [
   // Settings
 
   http.get(url("/settings"), () => HttpResponse.json(clone(state.settings))),
+  http.get(url("/config"), () => HttpResponse.json({ mcpUrl: `${API}/mcp` })),
 
   http.put(url("/settings/:key"), async ({ params, request }) => {
     const key = params.key as string;

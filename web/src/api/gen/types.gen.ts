@@ -86,6 +86,13 @@ export type CeremonyStart = {
     options: unknown;
 };
 
+export type ClientConfig = {
+    /**
+     * The address assistants connect to over MCP.
+     */
+    mcpUrl: string;
+};
+
 export type Comparison = {
     exercises: Array<ExerciseComparison>;
     unplanned: Array<string>;
@@ -1756,6 +1763,31 @@ export type FinishSignupResponses = {
 };
 
 export type FinishSignupResponse = FinishSignupResponses[keyof FinishSignupResponses];
+
+export type GetClientConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/config';
+};
+
+export type GetClientConfigErrors = {
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetClientConfigError = GetClientConfigErrors[keyof GetClientConfigErrors];
+
+export type GetClientConfigResponses = {
+    /**
+     * OK
+     */
+    200: ClientConfig;
+};
+
+export type GetClientConfigResponse = GetClientConfigResponses[keyof GetClientConfigResponses];
 
 export type GetContextData = {
     body?: never;

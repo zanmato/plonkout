@@ -634,5 +634,15 @@
     "repMax": "{reps} RM",
     "openStats": "Öppna statistiken för {exercise}",
     "workingSets": "Rekorden kommer från arbetsset, uppvärmning räknas inte."
+  },
+  "assistant": {
+    "title": "Anslut en assistent",
+    "what": "Claude, ChatGPT och andra assistenter med stöd för MCP kan läsa din träning och matdagbok och planera pass åt dig.",
+    "address": "MCP-adress",
+    "copy": "Kopiera",
+    "copied": "Kopierad",
+    "step1": "Lägg till adressen som en egen anslutning i assistentens inställningar.",
+    "step2": "Logga in med din passkey när du blir tillfrågad och ge åtkomst.",
+    "manage": "Koppla från assistenter under anslutna appar i Inställningar"
   }
 }

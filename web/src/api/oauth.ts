@@ -56,3 +56,17 @@ export function listConnectedApps(): Promise<ConnectedApp[]> {
 export async function disconnectApp(id: string): Promise<void> {
   await unwrap(sdk.disconnectApp({ path: { id } }));
 }
+
+let mcpUrl: Promise<string> | null = null;
+
+/** The address assistants connect to over MCP, as the server names it. Asked once. */
+export function getMcpUrl(): Promise<string> {
+  mcpUrl ??= unwrap(sdk.getClientConfig()).then(
+    (config) => config.mcpUrl,
+    (error) => {
+      mcpUrl = null;
+      throw error;
+    },
+  );
+  return mcpUrl;
+}
