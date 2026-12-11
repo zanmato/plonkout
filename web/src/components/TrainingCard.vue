@@ -186,7 +186,7 @@
               <span v-if="i" class="opacity-70"> + </span>
               <button
                 type="button"
-                class="font-bold underline decoration-2 decoration-purple-400 underline-offset-2"
+                class="font-bold"
                 :data-testid="`day-workout-${i}`"
                 @click="emit('open', workout.id)"
               >
@@ -259,10 +259,7 @@ function dayClass(day: GraphDay): string {
   return LEVEL[setsLevel(day.sets, day.workouts.length > 0)]!;
 }
 
-// The latest day trained is shown until another is tapped
-const latestTrained = computed(() =>
-  [...props.graph.weeks].reverse().flatMap((week) => [...week.days].reverse()).find((day) => day.workouts.length > 0),
-);
+// Today is shown until another day is tapped
 const selectedKey = ref<string | null>(null);
 watch(
   () => props.graph,
@@ -272,7 +269,7 @@ watch(
 );
 const selected = computed<GraphDay | undefined>(() => {
   const key = selectedKey.value;
-  if (!key) return latestTrained.value ?? props.graph.thisWeek.days.find((day) => day.today);
+  if (!key) return props.graph.thisWeek.days.find((day) => day.today);
   return props.graph.weeks.flatMap((week) => week.days).find((day) => day.key === key);
 });
 

@@ -392,7 +392,10 @@ describe("WorkoutLog.vue", () => {
       expect(wrapper.find('[data-testid="month-row-label"]').text()).toBe("Mon");
       expect(bars[0]!.attributes("aria-label")).toContain("no workouts");
 
-      // The latest day trained is shown below
+      // Today is shown below, a rest day so far
+      expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("Rest day");
+      expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("Nothing logged");
+      await wrapper.find('[data-testid="week-day-0"]').trigger("click");
       expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("Arms 7");
       expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("4 sets · heavy");
       // A past day without training says so, a day ahead says nothing
