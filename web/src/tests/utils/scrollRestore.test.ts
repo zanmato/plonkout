@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { restoreLogTo, takeLogRestore, whenTallEnough } from "@/utils/scrollRestore";
+import { restoreLog, saveLogAnchor, takeLogRestore, whenTallEnough } from "@/utils/scrollRestore";
 
 describe("scrollRestore", () => {
-  it("hands the Log its place once", () => {
-    restoreLogTo(900);
-    expect(takeLogRestore()).toBe(900);
+  it("hands the Log the row it left from, once Back returns to it", () => {
+    saveLogAnchor({ key: "w1", offset: -20 });
+    expect(takeLogRestore()).toBeNull();
+    restoreLog(900);
+    expect(takeLogRestore()).toEqual({ anchor: { key: "w1", offset: -20 }, top: 900 });
     expect(takeLogRestore()).toBeNull();
   });
 

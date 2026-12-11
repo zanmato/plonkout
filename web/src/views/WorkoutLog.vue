@@ -109,6 +109,7 @@
             :active="active"
             :size-dependencies="[item.type]"
             :data-index="index"
+            :data-anchor="item.id"
             class="px-4"
             :class="item.type === 'header' ? 'pb-5' : 'pb-4'"
           >
@@ -214,7 +215,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, shallowRef, onMounted, onUnmounted, computed, nextTick, useTemplateRef } from "vue";
+import { ref, shallowRef, onMounted, onBeforeUnmount, onUnmounted, computed, nextTick, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
@@ -246,7 +247,7 @@ import type {
   WorkoutSet,
   WorkoutSummary,
 } from "@/types/domain";
-import { takeLogRestore, tallEnoughFor } from "@/utils/scrollRestore";
+import { nextFrame, saveLogAnchor, takeLogRestore, tallEnoughFor, type LogAnchor } from "@/utils/scrollRestore";
 import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 interface MonthGroup {
@@ -420,8 +421,25 @@ async function loadWorkouts() {
 /**
  * Load more workouts as the end of the list comes into view
  */
-async function loadMore() {
-  if (!nextCursor || loadingMore.value || loading.value) return;
+// The page being loaded, so a second call waits for it instead of returning
+let pageLoading: Promise<void> | null = null;
+
+function loadMore(): Promise<void> {
+  if (pageLoading) return pageLoading;
+  if (!nextCursor || loading.value) return Promise.resolve();
+  const page = loadNextPage().finally(() => {
+    pageLoading = null;
+  });
+  pageLoading = page;
+  // A list that still ends on screen loads on
+  void page.then(async () => {
+    await nextTick();
+    onListScroll();
+  });
+  return page;
+}
+
+async function loadNextPage() {
   try {
     loadingMore.value = true;
     await loadPage();
@@ -430,9 +448,6 @@ async function loadMore() {
   } finally {
     loadingMore.value = false;
   }
-  // A list that still ends on screen loads on
-  await nextTick();
-  onListScroll();
 }
 
 // The list scrolls with the page, so a tap on the iOS status bar brings it
@@ -676,23 +691,92 @@ onMounted(async () => {
   await returnToPlace();
 });
 
+/** The bottom of the app header, which sticks to the top, where the visible rows start */
+function headerBottom(): number {
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 0;
+}
+
+/** The element of a row on screen. Rows the scroller set aside sit far above. */
+function rowElement(key: string): HTMLElement | null {
+  const rows = scroller.value?.$el.querySelectorAll<HTMLElement>("[data-anchor]") ?? [];
+  return [...rows].find((row) => row.dataset.anchor === key && row.getBoundingClientRect().top > -5000) ?? null;
+}
+
+/** The first row visible below the header, and how far below it it starts */
+function currentAnchor(): LogAnchor | null {
+  const top = headerBottom();
+  let best: LogAnchor | null = null;
+  let bestTop = Infinity;
+  for (const row of scroller.value?.$el.querySelectorAll<HTMLElement>("[data-anchor]") ?? []) {
+    const rect = row.getBoundingClientRect();
+    if (rect.bottom <= top || rect.top > window.innerHeight || rect.top >= bestTop || rect.top < -5000) continue;
+    bestTop = rect.top;
+    best = { key: row.dataset.anchor!, offset: rect.top - top };
+  }
+  return best;
+}
+
+// Leaving keeps the row the Log was showing, for Back to return to
+onBeforeUnmount(() => saveLogAnchor(currentAnchor()));
+
 /**
- * Back to the Log returns to where it was scrolled. The rows down to there
- * are loaded first, page by page, until the page reaches that far or there
- * are no more.
+ * Back to the Log returns to the row it was showing. Pages are loaded until
+ * that row is in the list, then the page is scrolled to it and corrected
+ * frame by frame as the rows around it are measured, until it sits as far
+ * below the header as it did. Without a row it falls back to the offset.
  */
 async function returnToPlace() {
-  const top = takeLogRestore();
-  if (top === null) return;
+  const place = takeLogRestore();
+  if (!place) return;
   await nextTick();
-  while (!tallEnoughFor(top) && nextCursor) {
+  const indexOf = (key: string) => flattenedItems.value.findIndex((item) => item.id === key);
+  const anchor = place.anchor;
+  while (anchor && indexOf(anchor.key) < 0 && nextCursor) {
     const before = nextCursor;
     await loadMore();
     await nextTick();
     // A page that failed to load ends it where it is
     if (nextCursor === before) break;
   }
-  window.scrollTo(0, top);
+  const index = anchor ? indexOf(anchor.key) : -1;
+  if (!anchor || index < 0) {
+    while (!tallEnoughFor(place.top) && nextCursor) {
+      const before = nextCursor;
+      await loadMore();
+      await nextTick();
+      if (nextCursor === before) break;
+    }
+    window.scrollTo(0, place.top);
+    return;
+  }
+
+  // First to where the scroller thinks the row is, then onto the row itself
+  window.scrollTo(0, estimatedTop(index) - headerBottom() - anchor.offset);
+  let settled = 0;
+  for (let frame = 0; frame < 30 && settled < 2; frame++) {
+    await nextFrame();
+    const row = rowElement(anchor.key);
+    if (!row) {
+      window.scrollTo(0, estimatedTop(index) - headerBottom() - anchor.offset);
+      continue;
+    }
+    const off = row.getBoundingClientRect().top - headerBottom() - anchor.offset;
+    if (Math.abs(off) < 1) settled++;
+    else {
+      settled = 0;
+      window.scrollTo(0, window.scrollY + off);
+    }
+  }
+}
+
+/** Where a row starts in the document, from the sizes the scroller has so far */
+function estimatedTop(index: number): number {
+  const list = scroller.value?.$el;
+  const listTop = list ? list.getBoundingClientRect().top + window.scrollY : 0;
+  const sizes = (scroller.value as { $refs?: { scroller?: { sizes?: { accumulator: number }[] } } } | null)?.$refs?.scroller
+    ?.sizes;
+  const above = index > 0 ? (sizes?.[index - 1]?.accumulator ?? index * 70) : 0;
+  return listTop + above;
 }
 
 /**

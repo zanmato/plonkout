@@ -12,7 +12,7 @@ import App from "@/App.vue";
 import { onUnauthorized } from "@/api";
 import { useAuth } from "@/composables/useAuth";
 import { scrollAfterNavigation } from "@/utils/viewKey";
-import { restoreLogTo, whenTallEnough } from "@/utils/scrollRestore";
+import { restoreLog, whenTallEnough } from "@/utils/scrollRestore";
 import "@/assets/css/app.css";
 import "vue3-virtual-scroller/dist/vue3-virtual-scroller.css";
 
@@ -113,7 +113,7 @@ const router = createRouter({
   scrollBehavior(to, from, saved) {
     if (saved) {
       if (to.name === "log") {
-        restoreLogTo(saved.top);
+        restoreLog(saved.top);
         return false;
       }
       return whenTallEnough(saved.top);

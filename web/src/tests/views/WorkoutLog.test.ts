@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { http, HttpResponse } from "msw";
-import { restoreLogTo, takeLogRestore } from "@/utils/scrollRestore";
+import { restoreLog, saveLogAnchor, takeLogRestore } from "@/utils/scrollRestore";
 import WorkoutLog from "@/views/WorkoutLog.vue";
 import { API, server } from "../helpers/msw";
 import { backend } from "../mocks/backend";
@@ -572,25 +572,86 @@ describe("WorkoutLog.vue", () => {
       expect(requested.length).toBe(before);
     });
 
-    it("returns to where it was on Back, loading the rows down to there", async () => {
-      seedDays();
-      // As tall as a phone, each row 70px
-      Object.defineProperty(window, "innerHeight", { value: 700, configurable: true });
-      Object.defineProperty(document.documentElement, "scrollHeight", {
-        get: () => (wrapper?.vm?.flattenedItems?.length ?? 0) * 70,
-        configurable: true,
-      });
-      // Past the first page, which holds 69 workouts
-      const top = 85 * 70;
-      restoreLogTo(top);
-      wrapper = createWrapper();
-      await flushPromises();
-      await flushPromises();
+    describe("Back to the Log", () => {
+      const HEADER = 64;
+      let rowHeight = 70;
+      let rect: PropertyDescriptor | undefined;
+      let offsetHeight: PropertyDescriptor | undefined;
 
-      expect(wrapper.vm.workouts.length).toBeGreaterThan(69);
-      expect(window.scrollY).toBe(top);
-      // Only once, a later visit starts at the top
-      expect(takeLogRestore()).toBeNull();
+      // A layout: the header 64px tall, each row rowHeight tall below it
+      beforeEach(() => {
+        Object.defineProperty(window, "innerHeight", { value: 700, configurable: true });
+        Object.defineProperty(document.documentElement, "scrollHeight", {
+          get: () => HEADER + (wrapper?.vm?.flattenedItems?.length ?? 0) * rowHeight,
+          configurable: true,
+        });
+        // The header keeps its height in --header-height as it mounts
+        offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+        Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+          configurable: true,
+          get(this: HTMLElement) {
+            return this.tagName === "HEADER" ? HEADER : 0;
+          },
+        });
+        rect = Object.getOwnPropertyDescriptor(Element.prototype, "getBoundingClientRect");
+        Element.prototype.getBoundingClientRect = function (this: Element) {
+          const box = (top: number, height: number) =>
+            ({ top, bottom: top + height, left: 0, right: 430, width: 430, height, x: 0, y: top }) as DOMRect;
+          const key = (this as HTMLElement).dataset?.anchor;
+          if (key) {
+            const index = wrapper.vm.flattenedItems.findIndex((item: { id: string }) => item.id === key);
+            return box(HEADER + index * rowHeight - window.scrollY, rowHeight);
+          }
+          return box(HEADER - window.scrollY, 0);
+        };
+        window.scrollTo(0, 0);
+      });
+      afterEach(() => {
+        if (rect) Object.defineProperty(Element.prototype, "getBoundingClientRect", rect);
+        if (offsetHeight) Object.defineProperty(HTMLElement.prototype, "offsetHeight", offsetHeight);
+        rowHeight = 70;
+        window.scrollTo(0, 0);
+      });
+
+      it("returns to the row it was showing, loading the pages down to it", async () => {
+        seedDays();
+        wrapper = mount(WorkoutLog, { attachTo: document.body });
+        await flushPromises();
+        // Read down past the first page, which holds 69 workouts
+        while (wrapper.vm.flattenedItems.length < 90) {
+          await wrapper.vm.loadMore();
+          await flushPromises();
+        }
+        const shown = wrapper.vm.flattenedItems[80];
+        expect(shown.type).toBe("workout");
+        // Row 80 starts 20px under the header, open a workout from there
+        window.scrollTo(0, 80 * 70 + 20);
+        wrapper.unmount();
+
+        // The rows measure taller this time, so the old offset is another row
+        rowHeight = 90;
+        restoreLog(80 * 70 + 20);
+        wrapper = mount(WorkoutLog, { attachTo: document.body });
+        await flushPromises();
+        await vi.waitFor(() => expect(window.scrollY).toBe(80 * 90 + 20), { timeout: 2000 });
+
+        // The same workout, as far under the header as it was
+        const row = document.querySelector(`[data-anchor="${shown.id}"]`)!;
+        expect(row.getBoundingClientRect().top - HEADER).toBe(-20);
+        expect(wrapper.vm.workouts.length).toBeGreaterThan(69);
+        // Only once, a later visit starts at the top
+        expect(takeLogRestore()).toBeNull();
+      });
+
+      it("falls back to the offset without a row to return to", async () => {
+        seedDays();
+        saveLogAnchor(null);
+        restoreLog(85 * 70);
+        wrapper = createWrapper();
+        await flushPromises();
+        await vi.waitFor(() => expect(window.scrollY).toBe(85 * 70), { timeout: 2000 });
+        expect(wrapper.vm.workouts.length).toBeGreaterThan(69);
+      });
     });
 
     it("follows every page of the rest of a month", async () => {

@@ -4,18 +4,40 @@
  * to that place when the router would restore it.
  */
 
-/** Where the Log should return to, taken by the Log once its rows are in */
-let pendingLog: number | null = null;
-
-export function restoreLogTo(top: number): void {
-  pendingLog = top;
+/**
+ * The Log's place is a row, not a pixel offset: its rows are virtual and
+ * sized as they are measured, so after it mounts again the same offset
+ * points at other workouts. The row first visible below the header, by its
+ * key, and how far below the header it started.
+ */
+export interface LogAnchor {
+  key: string;
+  offset: number;
 }
 
-/** The place the Log should return to, once, or null */
-export function takeLogRestore(): number | null {
-  const top = pendingLog;
+let leftLogAt: LogAnchor | null = null;
+let pendingLog: { anchor: LogAnchor | null; top: number } | null = null;
+
+/** Kept by the Log as it goes, in case Back returns to it */
+export function saveLogAnchor(anchor: LogAnchor | null): void {
+  leftLogAt = anchor;
+}
+
+/** Back or Forward is returning to the Log, which was scrolled to top */
+export function restoreLog(top: number): void {
+  pendingLog = { anchor: leftLogAt, top };
+}
+
+/** Where the Log should return to, once, or null */
+export function takeLogRestore(): { anchor: LogAnchor | null; top: number } | null {
+  const place = pendingLog;
   pendingLog = null;
-  return top;
+  return place;
+}
+
+/** Waits for the next frame, when the virtual list has laid out and measured */
+export function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
 /** Whether the document reaches far enough to show the page from top */
