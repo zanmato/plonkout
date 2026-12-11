@@ -32,11 +32,11 @@
           >
             <span
               :class="[
-                'w-full aspect-square rounded-md flex items-center justify-center text-black',
+                'w-full aspect-square rounded-md flex items-center justify-center',
                 day.workouts.length
-                  ? ['border-2 border-nb-border shadow-brutal-sm', dayClass(day)]
+                  ? ['border-2 border-nb-border shadow-brutal-sm', dayClass(day), checkClass(day)]
                   : ['border border-nb-border', LEVEL[0]],
-                selected?.key === day.key ? 'ring-2 ring-black dark:ring-white' : '',
+                selected?.key === day.key ? 'ring-2 ring-purple-400 dark:ring-purple-300' : '',
               ]"
               :data-state="day.workouts.length ? 'done' : 'rest'"
             >
@@ -126,7 +126,7 @@
                     day.future
                       ? 'border border-dashed border-zinc-300 dark:border-zinc-600'
                       : selected?.key === day.key
-                        ? 'border-2 border-black dark:border-white'
+                        ? 'border-2 border-purple-400 dark:border-purple-300'
                         : 'border border-nb-border',
                     day.future ? '' : day.workouts.length ? dayClass(day) : LEVEL[0],
                   ]"
@@ -233,6 +233,22 @@ const LEVEL = [
 const page = ref(0);
 const mode = ref<(typeof MODES)[number]>("sets");
 const pager = ref<HTMLElement | null>(null);
+
+/** The check's colour on each step's fill, light theme then dark */
+const LEVEL_CHECK = [
+  "text-black dark:text-white",
+  "text-black dark:text-white",
+  "text-black dark:text-white",
+  "text-white",
+  "text-white dark:text-black",
+];
+
+/** A check that stands out on the day's fill, in either theme */
+function checkClass(day: GraphDay): string {
+  // The intensity fills are all light
+  if (mode.value === "intensity") return "text-black";
+  return LEVEL_CHECK[setsLevel(day.sets, day.workouts.length > 0)]!;
+}
 
 function dayClass(day: GraphDay): string {
   if (mode.value === "intensity") {

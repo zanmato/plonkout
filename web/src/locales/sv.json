@@ -526,7 +526,6 @@
   },
   "set": {
     "done": "Klar",
-    "markDone": "Markera setet som klart och starta vila",
     "markNotDone": "Markera setet som inte klart",
     "fillAsPlanned": "Fyll i enligt plan och starta vila"
   },
@@ -566,7 +565,8 @@
     "overBody": "Dags för nästa set {exercise}",
     "settingsTitle": "Vilotimer",
     "settingsDescription": "Hur länge du vilar mellan seten, om inte övningen har en egen tid.",
-    "notifyHint": "Larmet kommer bara när appen är öppen. Är telefonen låst stämmer nedräkningen när du kommer tillbaka."
+    "notifyHint": "Larmet kommer bara när appen är öppen. Är telefonen låst stämmer nedräkningen när du kommer tillbaka.",
+    "startNow": "Starta vila"
   },
   "hold": {
     "start": "Starta hållning",

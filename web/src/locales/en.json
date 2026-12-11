@@ -531,7 +531,6 @@
   },
   "set": {
     "done": "Done",
-    "markDone": "Mark set done and start rest",
     "markNotDone": "Mark set not done",
     "fillAsPlanned": "Fill as planned and start rest"
   },
@@ -571,7 +570,8 @@
     "overBody": "Time for the next set of {exercise}",
     "settingsTitle": "Rest timer",
     "settingsDescription": "How long to rest between sets, unless an exercise has a length of its own.",
-    "notifyHint": "The alert only comes while the app is open. With the phone locked, the countdown is right when you come back."
+    "notifyHint": "The alert only comes while the app is open. With the phone locked, the countdown is right when you come back.",
+    "startNow": "Start rest"
   },
   "hold": {
     "start": "Start hold",

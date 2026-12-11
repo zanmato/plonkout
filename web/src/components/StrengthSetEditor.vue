@@ -4,9 +4,9 @@
     :data-exercise-index="exerciseIndex"
     :data-set-index="setIndex"
   >
-    <!-- What the plan asks of this set, and ticking it off -->
+    <!-- What the plan asks of this set, and doing it as planned -->
     <div
-      v-if="target || trackDone"
+      v-if="target"
       class="flex items-center justify-between gap-2 mb-2"
       :data-testid="target ? 'set-target' : undefined"
     >
@@ -22,14 +22,13 @@
           'shrink-0 inline-flex items-center gap-1 border-2 border-nb-border rounded-md px-2 py-0.5 text-xs font-bold shadow-brutal-sm transition-all duration-200 disabled:opacity-50 disabled:pointer-events-none hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 active:shadow-none active:translate-x-0.5 active:translate-y-0.5',
           set.done ? 'bg-green-500 text-white' : 'bg-purple-300 text-black',
         ]"
-        :aria-label="set.done ? t('set.markNotDone') : target ? t('set.fillAsPlanned') : t('set.markDone')"
+        :aria-label="set.done ? t('set.markNotDone') : t('set.fillAsPlanned')"
         :aria-pressed="Boolean(set.done)"
-        :disabled="!set.done && !target && !hasLogged"
-        :data-testid="target && !set.done ? 'as-planned' : 'set-done'"
+        :data-testid="set.done ? 'set-done' : 'as-planned'"
         @click="tickOff"
       >
         <span class="material-icons text-sm!">check</span>
-        {{ target && !set.done ? t("plan.asPlanned") : t("set.done") }}
+        {{ set.done ? t("set.done") : t("plan.asPlanned") }}
       </button>
     </div>
 
@@ -406,8 +405,8 @@ const emit = defineEmits<{
 }>();
 
 /**
- * Tick the set off, or undo that. A set with a target is first filled in as
- * planned where nothing was logged yet, so a set done as planned is one tap.
+ * Do the set as planned, or undo that: filled in from the target where
+ * nothing was logged yet and ticked off, so a set done as planned is one tap.
  */
 function tickOff() {
   if (!props.set.done) fillTarget();
@@ -456,15 +455,6 @@ function badgeKey(event: KeyboardEvent) {
     emit("pickSetType");
   }
 }
-
-// Something is logged, so a set without a target can be ticked off
-const hasLogged = computed(
-  () =>
-    !isEmpty(props.set.weight) ||
-    !isEmpty(props.set.reps) ||
-    Boolean(props.set.time) ||
-    !isEmpty(props.set.rpe),
-);
 
 function badgeClick() {
   // The click that ends a long press is not a tap

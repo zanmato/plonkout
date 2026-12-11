@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   findWarmup,
+  isLogged,
   foldedWarmups,
   formatDuration,
   parseDuration,
@@ -84,6 +85,27 @@ describe("warm up ramp", () => {
     expect(warmupInsertIndex(arms, 15, "left")).toBe(1);
     expect(warmupInsertIndex(arms, 30, "right")).toBe(2);
     expect(findWarmup(arms, { weight: 10, reps: 10, arm: "right" })).toBe(-1);
+  });
+
+  it("counts a set as logged when done or filled in, a target's set only when done", () => {
+    expect(isLogged(set({}), "reps")).toBe(false);
+    expect(isLogged(set({ weight: 20 }), "reps")).toBe(false);
+    expect(isLogged(set({ weight: 20, reps: 0 }), "reps")).toBe(false);
+    expect(isLogged(set({ weight: 20, reps: 8 }), "reps")).toBe(true);
+    expect(isLogged(set({ weight: 0, reps: 8 }), "reps")).toBe(true);
+    expect(isLogged(set({ done: true }), "reps")).toBe(true);
+    // A hold is logged by its time
+    expect(isLogged(set({ time: "0:30" }), "time")).toBe(true);
+    expect(isLogged(set({ weight: 20, reps: 8 }), "time")).toBe(false);
+    // A set with a target waits for As planned or its tick
+    expect(isLogged(set({ weight: 20, reps: 8, targetId: "t1", targetSeq: 1 }), "reps")).toBe(false);
+    expect(isLogged(set({ targetId: "t1", targetSeq: 1, done: true }), "reps")).toBe(true);
+  });
+
+  it("folds warm ups once filled in, but not the one being typed in", () => {
+    const sets = [set({ type: "warmup", weight: 10, reps: 10 }), set({ type: "warmup", weight: 15 }), set({ weight: 34, reps: 3 })];
+    expect(foldedWarmups(sets)).toEqual([0]);
+    expect(foldedWarmups(sets, "reps", 0)).toEqual([]);
   });
 
   it("folds only the done warm ups at the start", () => {

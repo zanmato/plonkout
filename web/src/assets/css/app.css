@@ -316,6 +316,18 @@
     @apply pt-6 pb-3 dark:bg-black dark:text-white;
   }
 
+  /* A datetime input in half the width, as the workout's start and end */
+  .datetime-half {
+    @apply w-full min-w-0 max-w-full px-3 text-sm;
+    /* WebKit sizes a native date field by its content unless told otherwise */
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .datetime-half::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
   .datetime-label-fixed {
     @apply top-2 text-xs opacity-70 dark:text-white;
     transform: none !important;

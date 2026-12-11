@@ -58,26 +58,30 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
   it("ticks a set off, starts rest and saves done", async () => {
     const id = await open();
     const rest = useRestTimer();
+    // Sets without a target have no Done button, they count as logged once filled in
+    expect(wrapper.find('[data-testid="set-done"]').exists()).toBe(false);
 
-    await wrapper.findAll('[data-testid="set-done"]')[0]!.trigger("click");
+    // As planned and the hold stopwatch still tick a set off
+    wrapper.vm.toggleDone(0, 0);
     expect(sets()[0].done).toBe(true);
     expect(rest.active.value).toBe(true);
     expect(rest.state.exercise).toBe("Wrist Curl");
     expect(rest.state.total).toBe(90);
-    expect(rest.state.next).toBe("Set 2");
+    // Both sets are filled in, so none is left to name
+    expect(rest.state.next).toBe("");
 
     await wrapper.vm.saveWorkout();
     expect(backend.workouts.find((w) => w.id === id)!.exercises[0]!.sets.map((s) => s.done ?? false)).toEqual([true, false]);
 
-    // Tapping again undoes it
-    await wrapper.findAll('[data-testid="set-done"]')[0]!.trigger("click");
+    // Ticking again undoes it
+    wrapper.vm.toggleDone(0, 0);
     expect(sets()[0].done).toBe(false);
   });
 
   it("does not start rest when auto start is off", async () => {
     backend.seed({ settings: { restAutoStart: false } });
     await open();
-    await wrapper.findAll('[data-testid="set-done"]')[1]!.trigger("click");
+    wrapper.vm.toggleDone(0, 1);
     expect(sets()[1].done).toBe(true);
     expect(useRestTimer().active.value).toBe(false);
   });
@@ -108,7 +112,8 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
     wrapper.vm.workout.exercises[0].sets.push({ ...sets()[1], type: "drop", weight: 20, reps: 8, rpe: null });
     wrapper.vm.workout.exercises[0].sets.unshift({ ...sets()[0], type: "warmup", weight: 10, reps: 10 });
     await flushPromises();
-    expect(badges()).toEqual(["W1", "1", "F", "D"]);
+    // The warm up is filled in, so it is logged and folds
+    expect(badges()).toEqual(["1", "F", "D"]);
     expect(wrapper.text()).toContain(`${34 * 3 * 2 + 20 * 8} kg`);
   });
 
@@ -126,17 +131,16 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
   it("takes back the rest when the set that started it is undone", async () => {
     await open();
     const rest = useRestTimer();
-    const done = () => wrapper.findAll('[data-testid="set-done"]');
-    await done()[0]!.trigger("click");
-    await done()[1]!.trigger("click");
+    wrapper.vm.toggleDone(0, 0);
+    wrapper.vm.toggleDone(0, 1);
     // Undoing the first set leaves the second one's rest
-    await done()[0]!.trigger("click");
+    wrapper.vm.toggleDone(0, 0);
     expect(rest.active.value).toBe(true);
-    await done()[1]!.trigger("click");
+    wrapper.vm.toggleDone(0, 1);
     expect(rest.active.value).toBe(false);
 
     // Also after a reload, when the editor is a new one
-    await done()[1]!.trigger("click");
+    wrapper.vm.toggleDone(0, 1);
     expect(rest.active.value).toBe(true);
     await wrapper.vm.saveWorkout();
     wrapper.unmount();
@@ -144,8 +148,34 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
     wrapper = mount(WorkoutEdit, { props: { id }, attachTo: document.body, global: { stubs: { ExerciseSelector: true } } });
     await flushPromises();
     expect(sets()[1].done).toBe(true);
-    await done()[1]!.trigger("click");
+    wrapper.vm.toggleDone(0, 1);
     expect(rest.active.value).toBe(false);
+  });
+
+  it("starts or restarts the rest from the exercise header", async () => {
+    await open();
+    const rest = useRestTimer();
+    const button = wrapper.find('[data-testid="rest-start-0"]');
+    expect(button.attributes("aria-label")).toBe("Start rest");
+    expect(button.find(".material-icons").text()).toBe("timer");
+
+    // Names the first set not filled in yet
+    sets()[1].reps = null;
+    await button.trigger("click");
+    expect([rest.active.value, rest.state.exercise, rest.state.next]).toEqual([true, "Wrist Curl", "Set 2"]);
+
+    // Again while another rest runs starts this one over
+    rest.start("Plank", "", 5);
+    await button.trigger("click");
+    expect(rest.state.exercise).toBe("Wrist Curl");
+    expect(rest.state.endsAt! - Date.now()).toBeGreaterThan(80_000);
+  });
+
+  it("puts the start and end times side by side", async () => {
+    await open();
+    const times = wrapper.find('[data-testid="workout-times"]');
+    expect(times.classes()).toContain("grid-cols-2");
+    expect(times.findAll('input[type="datetime-local"]')).toHaveLength(2);
   });
 
   it("keeps a rest with its set when warm ups shift the sets, also after a reload", async () => {
@@ -212,7 +242,9 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
     const id = backend.workouts.find((w) => w.name === "Side")!.id;
     wrapper = mount(WorkoutEdit, { props: { id }, attachTo: document.body, global: { stubs: { ExerciseSelector: true } } });
     await flushPromises();
-    // The rest sheet's next set names the arm once
+    // The rest sheet's next set names the arm once, for a set not filled in yet
+    expect(wrapper.vm.nextSetLabel(wrapper.vm.workout.exercises[0], 0)).toBe("");
+    sets()[1].reps = null;
     expect(wrapper.vm.nextSetLabel(wrapper.vm.workout.exercises[0], 0)).toBe("Set 1 · Left");
     await wrapper.find('[data-testid="warmup-chip-0"]').trigger("click");
     await flushPromises();
@@ -310,5 +342,7 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="set-done"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="warmup-chip-0"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="rest-start-0"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="workout-times"]').exists()).toBe(false);
   });
 });

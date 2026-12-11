@@ -157,13 +157,27 @@ export function findWarmup(sets: WorkoutSet[], step: Pick<WarmupStep, "weight" |
 }
 
 /**
- * The warm ups at the start of an exercise that are done, which fold into one
- * summary row. A warm up still being filled in stays open.
+ * Whether a set is logged: ticked off as done, or, without a plan target,
+ * filled in with weight and reps, or a time for a hold. A set with a target
+ * waits for "As planned" or its tick, since the target only shows as a hint.
  */
-export function foldedWarmups(sets: WorkoutSet[]): number[] {
+export function isLogged(set: WorkoutSet, displayType: "reps" | "time"): boolean {
+  if (set.done) return true;
+  if (set.targetId) return false;
+  if (displayType === "time") return Boolean(set.time);
+  const has = (value: unknown) => value !== null && value !== undefined && value !== "";
+  return has(set.weight) && has(set.reps) && Number(set.reps) > 0;
+}
+
+/**
+ * The warm ups at the start of an exercise that are logged, which fold into
+ * one summary row. A warm up still being filled in stays open.
+ * @param editing - Index of a set being typed in, which stays open until left
+ */
+export function foldedWarmups(sets: WorkoutSet[], displayType: "reps" | "time" = "reps", editing = -1): number[] {
   const folded: number[] = [];
   for (let i = 0; i < sets.length && sets[i]!.type === "warmup"; i++) {
-    if (sets[i]!.done) folded.push(i);
+    if (i !== editing && isLogged(sets[i]!, displayType)) folded.push(i);
   }
   return folded;
 }

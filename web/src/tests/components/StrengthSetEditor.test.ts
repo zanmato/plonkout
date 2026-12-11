@@ -147,17 +147,12 @@ describe("StrengthSetEditor.vue ticking off and set types", () => {
     vi.useRealTimers();
   });
 
-  it("offers Done on a set without a target once something is logged", async () => {
-    const empty = createWrapper({});
-    expect(empty.find('[data-testid="set-done"]').attributes("disabled")).toBeDefined();
-
-    const wrapper = createWrapper({ set: emptySet({ weight: 20, reps: 8 }) });
-    const button = wrapper.find('[data-testid="set-done"]');
-    expect(button.text()).toContain("Done");
-    expect(button.attributes("aria-pressed")).toBe("false");
-    expect(button.attributes("disabled")).toBeUndefined();
-    await button.trigger("click");
-    expect(wrapper.emitted("toggleDone")).toHaveLength(1);
+  it("has no Done button on a set without a target", () => {
+    for (const set of [emptySet({}), emptySet({ weight: 20, reps: 8 })]) {
+      const wrapper = createWrapper({ set });
+      expect(wrapper.find('[data-testid="set-done"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="as-planned"]').exists()).toBe(false);
+    }
   });
 
   it("opens the set types from the keyboard", async () => {

@@ -19,4 +19,21 @@ describe("TrainingCard.vue", () => {
     await wrapper.find('[data-testid="day-workout-1"]').trigger("click");
     expect(wrapper.emitted("open")).toEqual([["b"]]);
   });
+
+  it("picks a check that stands out on the day's fill, and a purple ring", async () => {
+    const lift = (id: string, date: Date, sets: number) =>
+      ({ ...workout(id, "W", date), exercises: [{ name: "Bench", sets, intensity: null }] }) as unknown as WorkoutSummary;
+    const graph = buildTrainingGraph(
+      [lift("light", new Date(2026, 11, 7, 17), 5), lift("heavy", new Date(2026, 11, 8, 17), 30)],
+      today,
+    );
+    const wrapper = mount(TrainingCard, { props: { graph } });
+    const square = (d: number) => wrapper.find(`[data-testid="week-day-${d}"] [data-state]`);
+    // A light fill gets a black check, white once the fill is dark
+    expect(square(0).classes()).toEqual(expect.arrayContaining(["text-black", "dark:text-white"]));
+    // The heaviest fill is dark in light mode and light in dark mode
+    expect(square(1).classes()).toEqual(expect.arrayContaining(["text-white", "dark:text-black"]));
+    // The latest day trained is selected, with a purple ring
+    expect(square(1).classes()).toEqual(expect.arrayContaining(["ring-purple-400", "dark:ring-purple-300"]));
+  });
 });

@@ -132,32 +132,33 @@
           </div>
 
           <!-- Started/Ended Date Fields (only for workouts, not templates) -->
-          <div v-if="!isTemplate" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="floating-label-container">
+          <!-- Side by side also on a phone, so the inputs keep inside their half -->
+          <div v-if="!isTemplate" class="grid grid-cols-2 gap-3" data-testid="workout-times">
+            <div class="floating-label-container min-w-0">
               <input
                 id="workout-started"
                 v-model="startedDatetime"
                 type="datetime-local"
-                class="floating-input datetime-fixed"
+                class="floating-input datetime-fixed datetime-half"
               />
               <label
                 for="workout-started"
-                class="floating-label datetime-label-fixed"
+                class="floating-label datetime-label-fixed left-3!"
               >
                 {{ t("workout.started") }}
               </label>
             </div>
 
-            <div class="floating-label-container">
+            <div class="floating-label-container min-w-0">
               <input
                 id="workout-ended"
                 v-model="endedDatetime"
                 type="datetime-local"
-                class="floating-input datetime-fixed"
+                class="floating-input datetime-fixed datetime-half"
               />
               <label
                 for="workout-ended"
-                class="floating-label datetime-label-fixed"
+                class="floating-label datetime-label-fixed left-3!"
               >
                 {{ t("workout.ended") }}
               </label>
@@ -227,6 +228,20 @@
                   </button>
                 </div>
                 <div class="flex items-center space-x-2 shrink-0">
+                  <NeoButton
+                    v-if="!isTemplate"
+                    variant="secondary"
+                    size="sm"
+                    class="w-8 h-8 !px-0 !py-0 rounded-full"
+                    :aria-label="t('rest.startNow')"
+                    :title="t('rest.startNow')"
+                    :data-testid="`rest-start-${exerciseIndex}`"
+                    @click="startRest(exerciseIndex)"
+                  >
+                    <template #icon>
+                      <span class="material-icons">timer</span>
+                    </template>
+                  </NeoButton>
                   <NeoButton
                     variant="secondary"
                     size="sm"
@@ -327,7 +342,7 @@
                   >
                   <!-- Warm ups that are done fold into one row -->
                   <button
-                    v-if="!isTemplate && setIndex === 0 && foldedWarmups(exercise.sets).length > 0"
+                    v-if="!isTemplate && setIndex === 0 && folded(exercise, exerciseIndex).length > 0"
                     type="button"
                     class="flex items-center gap-3 p-2 text-left bg-nb-overlay border-2 border-nb-border rounded-lg shadow-brutal-sm text-black dark:bg-zinc-800 dark:text-white"
                     :aria-expanded="expandedWarmups.has(exerciseIndex)"
@@ -336,7 +351,7 @@
                   >
                     <span class="w-9 h-9 shrink-0 border-2 border-nb-border rounded-full flex items-center justify-center text-sm font-bold bg-orange-500 text-white">W</span>
                     <span class="flex-1 min-w-0">
-                      <span class="block font-bold">{{ t("warmup.count", foldedWarmups(exercise.sets).length) }}</span>
+                      <span class="block font-bold">{{ t("warmup.count", folded(exercise, exerciseIndex).length) }}</span>
                       <span class="block text-xs opacity-70">{{ warmupRange(exercise) }}</span>
                     </span>
                     <span class="material-icons">{{ expandedWarmups.has(exerciseIndex) ? "expand_less" : "expand_more" }}</span>
@@ -388,6 +403,8 @@
                     :target="targetOf(set)"
                     :target-weight="targetWeightOf(exercise, set)"
                     :track-done="!isTemplate"
+                    @focusin="editingSet = `${exerciseIndex}/${setIndex}`"
+                    @focusout="editingSet = null"
                     @toggle-set-type="toggleSetType(exerciseIndex, setIndex)"
                     @pick-set-type="setTypePicker = { exerciseIndex, setIndex }"
                     @toggle-done="toggleDone(exerciseIndex, setIndex)"
@@ -575,6 +592,7 @@ import {
   SET_TYPE_LETTER,
   findWarmup,
   foldedWarmups,
+  isLogged,
   isNumberedSet,
   warmupInsertIndex,
   weightIncrement,
@@ -1108,10 +1126,15 @@ function toggleDone(exerciseIndex: number, setIndex: number): void {
 }
 
 /**
- * What comes after a set, for the rest sheet: the next set not done yet
+ * What comes after a set, for the rest sheet: the next set not logged yet
  */
 function nextSetLabel(exercise: WorkoutExercise, setIndex: number): string {
-  const nextIndex = exercise.sets.findIndex((set, i) => i > setIndex && !set.done);
+  const nextIndex = exercise.sets.findIndex((set, i) => i > setIndex && !isLogged(set, exercise.displayType));
+  return setLabel(exercise, nextIndex);
+}
+
+/** A set as the rest sheet names it, e.g. "Set 2 · Left", "" for none */
+function setLabel(exercise: WorkoutExercise, nextIndex: number): string {
   if (nextIndex < 0) return "";
   const next = exercise.sets[nextIndex]!;
   // The arm is said in words, so the number goes without its L or R
@@ -1122,6 +1145,27 @@ function nextSetLabel(exercise: WorkoutExercise, setIndex: number): string {
     : t("rest.nextSet", { set: number });
   const arm = next.arm === "left" || next.arm === "right" ? ` · ${t(`exercise.arms.${next.arm}`)}` : "";
   return `${what}${target ? ` · ${t("rest.nextSet", { set: number })}` : ""}${arm}`;
+}
+
+// The set being typed in, "exercise/set", which does not fold away under the
+// fingers once it counts as logged
+const editingSet = ref<string | null>(null);
+
+/** The logged warm ups that fold, all but one being typed in */
+function folded(exercise: WorkoutExercise, exerciseIndex: number): number[] {
+  const [e, s] = (editingSet.value ?? "-1/-1").split("/").map(Number);
+  return foldedWarmups(exercise.sets, exercise.displayType, e === exerciseIndex ? s : -1);
+}
+
+/**
+ * Rest from the exercise's header: for the first set not logged yet, and
+ * again from the start when a rest is running
+ */
+function startRest(exerciseIndex: number): void {
+  const exercise = workout.value.exercises[exerciseIndex]!;
+  const next = exercise.sets.findIndex((set) => !isLogged(set, exercise.displayType));
+  rest.start(exercise.name, setLabel(exercise, next));
+  restingSet = null;
 }
 
 // Warm up ramps: the exercise whose sheet is open, and which summaries are open
@@ -1138,12 +1182,12 @@ function toggleWarmupsExpanded(exerciseIndex: number): void {
 }
 
 function isFolded(exercise: WorkoutExercise, exerciseIndex: number, setIndex: number): boolean {
-  return !isTemplate.value && !expandedWarmups.value.has(exerciseIndex) && foldedWarmups(exercise.sets).includes(setIndex);
+  return !isTemplate.value && !expandedWarmups.value.has(exerciseIndex) && folded(exercise, exerciseIndex).includes(setIndex);
 }
 
 /** The folded warm ups' weights, e.g. 15 to 25 kg, or per arm: L 15 to 25 kg · R 20 to 30 kg */
 function warmupRange(exercise: WorkoutExercise): string {
-  const folded = foldedWarmups(exercise.sets).map((i) => exercise.sets[i]!);
+  const folded = foldedWarmups(exercise.sets, exercise.displayType).map((i) => exercise.sets[i]!);
   const range = (sets: WorkoutSet[]) => {
     const weights = sets.map((set) => Number(set.weight) || 0);
     const low = Math.min(...weights);
