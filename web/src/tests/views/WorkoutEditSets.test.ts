@@ -148,6 +148,37 @@ describe("WorkoutEdit sets: done, rest, set types and warm ups", () => {
     expect(rest.active.value).toBe(false);
   });
 
+  it("keeps a rest with its set when warm ups shift the sets, also after a reload", async () => {
+    await open();
+    const rest = useRestTimer();
+    const warmup = (weight: number) => ({ ...sets()[0], type: "warmup", weight, reps: 5, done: true });
+    wrapper.vm.toggleDone(0, 0);
+    wrapper.vm.toggleDone(0, 1);
+    // A warm up up front moves the first set into the second set's place
+    sets().unshift(warmup(20));
+    wrapper.vm.toggleDone(0, 1);
+    expect(rest.active.value).toBe(true);
+    wrapper.vm.toggleDone(0, 2);
+    expect(rest.active.value).toBe(false);
+
+    // After a reload the rest goes by the set, not by where it stands
+    wrapper.vm.toggleDone(0, 1);
+    wrapper.vm.toggleDone(0, 2);
+    expect(rest.active.value).toBe(true);
+    await wrapper.vm.saveWorkout();
+    wrapper.unmount();
+    wrapper = mount(WorkoutEdit, { props: { id: wrapper.props("id") }, attachTo: document.body, global: { stubs: { ExerciseSelector: true } } });
+    await flushPromises();
+    // The warm up goes again, which moves the set back a place
+    sets().splice(0, 1);
+    await flushPromises();
+    expect([sets()[0].done, sets()[1].done]).toEqual([true, true]);
+    wrapper.vm.toggleDone(0, 0);
+    expect(rest.active.value).toBe(true);
+    wrapper.vm.toggleDone(0, 1);
+    expect(rest.active.value).toBe(false);
+  });
+
   it("gives drop sets no record stars", async () => {
     await open();
     sets().push({ ...sets()[1], type: "drop", weight: 50, reps: 3 });

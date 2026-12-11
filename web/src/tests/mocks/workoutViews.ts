@@ -248,7 +248,8 @@ export function records(workouts: Workout[], year: number | null, timeZone = "UT
       for (const set of e.sets) {
         const weight = set.weight ?? 0;
         const reps = set.reps ?? 0;
-        if (!isWorking(set) || weight <= 0 || reps <= 0) continue;
+        // Rep maxes come from regular sets and sets to failure, not drop sets
+        if ((set.type !== "regular" && set.type !== "failure") || weight <= 0 || reps <= 0) continue;
         tracked.name = e.name;
         if (e.exerciseId) tracked.exerciseId = e.exerciseId;
         if (armKey(set.arm)) tracked.singleArm = true;

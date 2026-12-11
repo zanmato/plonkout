@@ -27,6 +27,9 @@
         {{ copied ? t("assistant.copied") : t("assistant.copy") }}
       </NeoButton>
     </div>
+    <p v-if="manual" class="text-xs font-semibold text-black dark:text-white" role="status" data-testid="mcp-copy-hint">
+      {{ t("assistant.copyHint") }}
+    </p>
     <span class="sr-only" aria-live="polite">{{ copied ? t("assistant.copied") : "" }}</span>
   </div>
 </template>
@@ -41,6 +44,10 @@ const { t } = useI18n();
 const id = useId();
 const url = ref("");
 const copied = ref(false);
+// Copying was not allowed or did not answer, so the address is selected instead
+const manual = ref(false);
+/** How long the clipboard gets before the address is selected instead */
+const CLIPBOARD_WAIT_MS = 1000;
 const field = ref<HTMLInputElement | null>(null);
 let reset: ReturnType<typeof setTimeout> | null = null;
 
@@ -56,13 +63,38 @@ onUnmounted(() => {
   if (reset) clearTimeout(reset);
 });
 
+/** Writes to the clipboard, false when it is refused or does not answer in time */
+async function writeClipboard(text: string): Promise<boolean> {
+  if (!navigator.clipboard?.writeText) return false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), CLIPBOARD_WAIT_MS);
+  });
+  try {
+    return await Promise.race([navigator.clipboard.writeText(text).then(() => true), timeout]);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Copies the address, falling back to selecting it for the user to copy */
 async function copy() {
-  try {
-    await navigator.clipboard.writeText(url.value);
-  } catch {
+  manual.value = false;
+  let ok = await writeClipboard(url.value);
+  if (!ok) {
+    field.value?.focus();
     field.value?.select();
-    document.execCommand?.("copy");
+    try {
+      ok = document.execCommand?.("copy") === true;
+    } catch {
+      ok = false;
+    }
+  }
+  if (!ok) {
+    manual.value = true;
+    return;
   }
   copied.value = true;
   if (reset) clearTimeout(reset);

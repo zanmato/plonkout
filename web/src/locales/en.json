@@ -247,7 +247,7 @@
       "deleteAccountConfirm": "Type your username to confirm",
       "done": "Done",
       "connectedApps": "Connected apps",
-      "connectedAppsEmpty": "No apps connected. Add Plonkout as a connector in Claude to let it plan your training.",
+      "connectedAppsEmpty": "No apps connected yet. Add the address above as a custom connector in an assistant that supports MCP.",
       "disconnect": "Disconnect",
       "connectedLastUsed": "Last used {date}"
     },
@@ -627,7 +627,9 @@
     "record": "New record",
     "next": "Next: {session}",
     "bars": "Workouts a week, the last 12 weeks",
-    "barAria": "Week of {date}: no workouts | Week of {date}: {count} workout | Week of {date}: {count} workouts"
+    "barAria": "Week of {date}: no workouts | Week of {date}: {count} workout | Week of {date}: {count} workouts",
+    "barsTitle": "Workouts per week",
+    "barsRange": "last 12 weeks"
   },
   "records": {
     "years": "Year",
@@ -648,6 +650,7 @@
     "copied": "Copied",
     "step1": "In your assistant's settings, add this address as a custom connector.",
     "step2": "Sign in with your passkey when asked, and allow access.",
-    "manage": "Disconnect assistants under connected apps in Settings"
+    "manage": "Disconnect assistants under connected apps in Settings",
+    "copyHint": "Copying did not work here. The address is selected, copy it from the field."
   }
 }

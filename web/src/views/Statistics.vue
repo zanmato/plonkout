@@ -156,7 +156,7 @@
       v-if="statsFor"
       :exercise="statsFor"
       :is-open="true"
-      @close="statsFor = null"
+      @close="closeStats"
     />
   </div>
 </template>
@@ -718,12 +718,40 @@ function setView(next: View) {
   router.replace({ query: next === "records" ? { view: "records" } : {} });
 }
 
-// The exercise whose stats are open
-const statsFor = ref<{ name: string; type: "strength" } | null>(null);
+// The exercise whose stats are open, in the address too so Back closes them
+// rather than leaving Statistics
+const statsName = (query: typeof route.query) => (typeof query.stats === "string" && query.stats) || null;
+const statsFor = ref<{ name: string; type: "strength" } | null>(
+  statsName(route.query) ? { name: statsName(route.query)!, type: "strength" } : null,
+);
+let statsPushed = false;
 
 function openStats(name: string) {
   statsFor.value = { name, type: "strength" };
+  statsPushed = true;
+  router.push({ query: { ...route.query, view: "records", stats: name } });
 }
+
+function closeStats() {
+  statsFor.value = null;
+  if (statsPushed) {
+    statsPushed = false;
+    router.back();
+  } else if (statsName(route.query)) {
+    const { stats: _, ...rest } = route.query;
+    router.replace({ query: rest });
+  }
+}
+
+// Back, or forward again, follows the address
+watch(
+  () => route.query.stats,
+  () => {
+    const name = statsName(route.query);
+    if (!name) statsPushed = false;
+    statsFor.value = name ? { name, type: "strength" } : null;
+  },
+);
 
 onMounted(() => {
   loadWorkouts();

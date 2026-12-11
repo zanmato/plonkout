@@ -155,6 +155,27 @@ describe("record rules", () => {
     expect(plain.workouts[0]!.exercises[0]!.topSets.some((t) => t.record)).toBe(false);
   });
 
+  it("keeps drop sets out of the records, like the server", async () => {
+    backend.seed({
+      workouts: [
+        {
+          started: day(2026, 1, 5),
+          exercises: [
+            {
+              name: "Bench Press",
+              sets: [
+                { weight: 100, reps: 5 },
+                { weight: 100, reps: 6, type: "failure" },
+                { weight: 120, reps: 8, type: "drop" },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(rows((await getRecords()).exercises[0]!.records)).toEqual([[6, "", 100, 2026]]);
+  });
+
   it("adds up times and distances", async () => {
     backend.seed({
       workouts: [

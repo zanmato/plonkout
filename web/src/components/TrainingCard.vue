@@ -60,27 +60,33 @@
         </div>
         </div>
         <!-- Workouts a week, the last 12 weeks, this one on the right -->
-        <div
-          class="grid grid-cols-12 gap-1 items-end"
-          :aria-label="t('log.bars')"
-          data-testid="bars"
-        >
+        <div class="flex flex-col gap-1">
+          <div class="flex items-baseline justify-between text-[11px] font-semibold" data-testid="bars-caption">
+            <span>{{ t("log.barsTitle") }}</span>
+            <span class="opacity-70">{{ t("log.barsRange") }}</span>
+          </div>
           <div
-            v-for="week in graph.bars"
-            :key="week.start.getTime()"
-            class="flex flex-col items-center justify-end gap-0.5 h-12"
-            role="img"
-            :aria-label="t('log.barAria', { date: shortDate(week.start), count: week.workouts }, week.workouts)"
-            data-testid="bar"
+            class="grid grid-cols-12 gap-1 items-end"
+            :aria-label="t('log.bars')"
+            data-testid="bars"
           >
-            <span class="text-[10px] font-semibold leading-none opacity-70">{{ week.workouts || "" }}</span>
-            <span
-              :class="[
-                'w-full rounded-sm border border-nb-border',
-                week === graph.thisWeek ? 'bg-purple-500' : 'bg-purple-300 dark:bg-purple-700',
-              ]"
-              :style="{ height: `${barHeight(week.workouts)}px` }"
-            />
+            <div
+              v-for="week in graph.bars"
+              :key="week.start.getTime()"
+              class="flex flex-col items-center justify-end gap-0.5 h-12"
+              role="img"
+              :aria-label="t('log.barAria', { date: shortDate(week.start), count: week.workouts }, week.workouts)"
+              data-testid="bar"
+            >
+              <span class="text-[10px] font-semibold leading-none opacity-70">{{ week.workouts || "" }}</span>
+              <span
+                :class="[
+                  'w-full rounded-sm border border-nb-border',
+                  week === graph.thisWeek ? 'bg-purple-500' : 'bg-purple-300 dark:bg-purple-700',
+                ]"
+                :style="{ height: `${barHeight(week.workouts)}px` }"
+              />
+            </div>
           </div>
         </div>
       </div>

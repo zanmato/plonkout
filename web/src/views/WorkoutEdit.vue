@@ -1064,9 +1064,21 @@ function pickSetType(type: SetType): void {
 /**
  * Tick a set off as done, which starts rest, or undo that
  */
-/** Names a set for the rest it starts, kept over a reload */
-function restSource(exerciseIndex: number, setIndex: number): string {
-  return `${workout.value.id ?? "new"}/${exerciseIndex}/${setIndex}`;
+/**
+ * Names a set for the rest it starts, kept over a reload: its exercise, then
+ * its plan target, else its place among its arm's working sets, or a warm
+ * up's weight and reps. Warm ups coming and going do not move a working set.
+ */
+function restSource(exercise: WorkoutExercise, set: WorkoutSet): string {
+  const arm = set.arm ?? "";
+  let key: string;
+  if (set.targetId) key = `t:${set.targetId}:${set.targetSeq ?? 0}:${arm}`;
+  else if (set.type === "warmup") key = `w:${arm}:${Number(set.weight) || 0}x${Number(set.reps) || 0}`;
+  else {
+    const working = exercise.sets.filter((s) => s.type !== "warmup" && !s.targetId && (s.arm ?? "") === arm);
+    key = `s:${arm}:${working.indexOf(set)}`;
+  }
+  return `${workout.value.id ?? "new"}/${exercise.exerciseId || exercise.name}/${key}`;
 }
 
 /** Whether a rest came from this set, also when the workout got its id since */
@@ -1074,16 +1086,24 @@ function sameSource(rested: string, source: string): boolean {
   return rested === source || (rested.startsWith("new/") && source.endsWith(rested.slice(3)));
 }
 
+// The set whose tick started the rest, while this editor is open. After a
+// reload only the source names it.
+let restingSet: WorkoutSet | null = null;
+
 function toggleDone(exerciseIndex: number, setIndex: number): void {
   const exercise = workout.value.exercises[exerciseIndex]!;
   const set = exercise.sets[setIndex]!;
   set.done = !set.done;
-  const source = restSource(exerciseIndex, setIndex);
   if (set.done && !isTemplate.value && rest.settings.autoStart) {
-    rest.start(exercise.name, nextSetLabel(exercise, setIndex), undefined, source);
-  } else if (!set.done && rest.active.value && sameSource(rest.state.source, source)) {
+    rest.start(exercise.name, nextSetLabel(exercise, setIndex), undefined, restSource(exercise, set));
+    restingSet = set;
+  } else if (!set.done && rest.active.value) {
+    const mine = restingSet ? restingSet === set : sameSource(rest.state.source, restSource(exercise, set));
     // Taking back the set takes back its rest
-    rest.skip();
+    if (mine) {
+      rest.skip();
+      restingSet = null;
+    }
   }
 }
 

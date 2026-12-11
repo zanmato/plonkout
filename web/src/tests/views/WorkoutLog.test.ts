@@ -510,12 +510,20 @@ describe("WorkoutLog.vue", () => {
       wrapper = createWrapper();
       await flushPromises();
 
-      wrapper.vm.onScrollerUpdate(0, 10);
-      await flushPromises();
+      // The list's own scrolling, as tall as a phone
+      const list = wrapper.findComponent({ name: "DynamicScroller" }).element as HTMLElement;
+      const scrollTo = async (top: number) => {
+        Object.defineProperty(list, "clientHeight", { value: 700, configurable: true });
+        Object.defineProperty(list, "scrollHeight", { value: wrapper.vm.flattenedItems.length * 70, configurable: true });
+        list.scrollTop = top;
+        list.dispatchEvent(new Event("scroll"));
+        await flushPromises();
+      };
+
+      await scrollTo(0);
       expect(wrapper.vm.workouts).toHaveLength(69);
 
-      wrapper.vm.onScrollerUpdate(30, wrapper.vm.flattenedItems.length);
-      await flushPromises();
+      await scrollTo(wrapper.vm.flattenedItems.length * 70 - 700);
       const names = wrapper.vm.workouts.map((w: { name: string }) => w.name);
       expect(names).toHaveLength(100);
       expect(new Set(names).size).toBe(100);
@@ -523,8 +531,7 @@ describe("WorkoutLog.vue", () => {
 
       // Nothing more to load
       const before = requested.length;
-      wrapper.vm.onScrollerUpdate(0, wrapper.vm.flattenedItems.length);
-      await flushPromises();
+      await scrollTo(wrapper.vm.flattenedItems.length * 70 - 700);
       expect(requested.length).toBe(before);
     });
 

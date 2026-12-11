@@ -83,11 +83,10 @@
 
       <DynamicScroller
         v-else
+        ref="scroller"
         :items="flattenedItems"
         :min-item-size="70"
         class="h-full pb-4"
-        emit-update
-        @update="onScrollerUpdate"
       >
         <template #default="{ item, index, active }">
           <DynamicScrollerItem
@@ -202,7 +201,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, shallowRef, onMounted, computed } from "vue";
+import { ref, shallowRef, onMounted, computed, nextTick, useTemplateRef, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
@@ -415,11 +414,31 @@ async function loadMore() {
   } finally {
     loadingMore.value = false;
   }
+  // A list that still ends on screen loads on
+  await nextTick();
+  onListScroll();
 }
 
-function onScrollerUpdate(_start: number, end: number) {
-  if (end >= flattenedItems.value.length - 5) loadMore();
+// DynamicScroller hands every listener given to it on as a broken onOn*
+// handler, so the list's own scrolling is listened to instead of @update
+const scroller = useTemplateRef<{ $el: HTMLElement }>("scroller");
+/** About five rows from the end */
+const NEAR_END_PX = 5 * 70;
+
+function onListScroll() {
+  const el = scroller.value?.$el;
+  if (!el) return;
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - NEAR_END_PX) void loadMore();
 }
+
+watch(
+  () => scroller.value?.$el,
+  (el, old) => {
+    old?.removeEventListener("scroll", onListScroll);
+    el?.addEventListener("scroll", onListScroll, { passive: true });
+  },
+  { flush: "post" },
+);
 
 /**
  * Fold a month's workouts away, or open them again

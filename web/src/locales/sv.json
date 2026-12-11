@@ -242,7 +242,7 @@
       "deleteAccountConfirm": "Skriv ditt användarnamn för att bekräfta",
       "done": "Klar",
       "connectedApps": "Anslutna appar",
-      "connectedAppsEmpty": "Inga appar anslutna. Lägg till Plonkout som en koppling i Claude så kan den planera din träning.",
+      "connectedAppsEmpty": "Inga appar är anslutna än. Lägg till adressen ovan som en egen anslutning i en assistent med stöd för MCP.",
       "disconnect": "Koppla bort",
       "connectedLastUsed": "Senast använd {date}"
     },
@@ -622,7 +622,9 @@
     "record": "Nytt rekord",
     "next": "Nästa: {session}",
     "bars": "Pass per vecka, de senaste 12 veckorna",
-    "barAria": "Veckan från {date}: inga pass | Veckan från {date}: {count} pass | Veckan från {date}: {count} pass"
+    "barAria": "Veckan från {date}: inga pass | Veckan från {date}: {count} pass | Veckan från {date}: {count} pass",
+    "barsTitle": "Pass per vecka",
+    "barsRange": "senaste 12 veckorna"
   },
   "records": {
     "years": "År",
@@ -643,6 +645,7 @@
     "copied": "Kopierad",
     "step1": "Lägg till adressen som en egen anslutning i assistentens inställningar.",
     "step2": "Logga in med din passkey när du blir tillfrågad och ge åtkomst.",
-    "manage": "Koppla från assistenter under anslutna appar i Inställningar"
+    "manage": "Koppla från assistenter under anslutna appar i Inställningar",
+    "copyHint": "Kopieringen fungerade inte här. Adressen är markerad, kopiera den från fältet."
   }
 }

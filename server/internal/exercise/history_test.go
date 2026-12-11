@@ -155,6 +155,20 @@ func TestExerciseHistory(t *testing.T) {
 	h.Expect(h.Do(http.MethodGet, "/exercises/history", nil, u.Session), http.StatusUnprocessableEntity)
 }
 
+func TestRecordsCountWorkingSetsOnly(t *testing.T) {
+	h := apitest.New(t)
+	u := h.NewUser()
+	logLifts(t, h, u, date(2026, 1, 5), "Bench Press",
+		lift{weight: 100, reps: 5}, lift{kind: "failure", weight: 100, reps: 6}, lift{kind: "drop", weight: 120, reps: 8})
+
+	var all exercise.Records
+	h.Expect(h.Do(http.MethodGet, "/exercises/records", nil, u.Session), http.StatusOK).Decode(t, &all)
+	// The set to failure counts, the drop set does not
+	if len(all.Exercises) != 1 || !equalRows(rows(all.Exercises[0]), []row{{6, "", 100, 2026}}) {
+		t.Fatalf("unexpected records %+v", all.Exercises)
+	}
+}
+
 func TestRecordsCountBothArmsForEach(t *testing.T) {
 	h := apitest.New(t)
 	u := h.NewUser()

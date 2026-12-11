@@ -70,4 +70,21 @@ describe("connecting an assistant", () => {
     expect(button.text()).not.toContain("Copied");
     wrapper.unmount();
   });
+
+  it("selects the address with a hint when the clipboard does not answer", async () => {
+    const writeText = vi.fn(() => new Promise<void>(() => {}));
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const wrapper = mount(McpAddress, { attachTo: document.body });
+    await flushPromises();
+    vi.useFakeTimers();
+    const input = wrapper.find('[data-testid="mcp-url"]').element as HTMLInputElement;
+    await wrapper.find('[data-testid="mcp-copy"]').trigger("click");
+    expect(wrapper.find('[data-testid="mcp-copy-hint"]').exists()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="mcp-copy-hint"]').text()).toContain("The address is selected");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, MCP.length]);
+    expect(wrapper.find('[data-testid="mcp-copy"]').text()).not.toContain("Copied");
+    wrapper.unmount();
+  });
 });
