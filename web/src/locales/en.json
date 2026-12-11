@@ -256,6 +256,12 @@
       "description": "Plans list single arm weights for this arm, the other arm gets its share.",
       "right": "Right",
       "left": "Left"
+    },
+    "weekStart": {
+      "title": "First day of the week",
+      "description": "Where the weeks on the Log tab start.",
+      "monday": "Monday",
+      "sunday": "Sunday"
     }
   },
   "templates": {
@@ -625,7 +631,6 @@
       "rest": "rest day"
     },
     "record": "New record",
-    "next": "Next: {session}",
     "bars": "Workouts a week, the last 12 weeks",
     "barAria": "Week of {date}: no workouts | Week of {date}: {count} workout | Week of {date}: {count} workouts",
     "barsTitle": "Workouts per week",

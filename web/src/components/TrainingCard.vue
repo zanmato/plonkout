@@ -19,17 +19,6 @@
         <div>
         <div class="flex items-center justify-between h-7">
           <span class="font-bold">{{ t("log.thisWeek") }}</span>
-          <!-- The plan's next session, a tap away -->
-          <button
-            v-if="nextPlanned"
-            type="button"
-            class="min-w-0 inline-flex items-center gap-0.5 bg-purple-300 text-black border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold shadow-brutal-sm"
-            data-testid="next-session-chip"
-            @click="emit('plan')"
-          >
-            <span class="material-icons text-sm!">event_note</span>
-            <span class="truncate">{{ t("log.next", { session: nextPlanned }) }}</span>
-          </button>
         </div>
         <div class="grid grid-cols-7 gap-1.5 mt-2.5">
           <button
@@ -116,7 +105,7 @@
         </div>
         <div class="flex gap-1 mt-1.5">
           <div class="flex flex-col gap-[3px] pt-4 text-[10px] font-semibold opacity-70">
-            <div v-for="day in graph.weeks[0]!.days" :key="day.weekday" class="h-3.5 leading-[14px] w-6">
+            <div v-for="day in graph.weeks[0]!.days" :key="day.weekday" class="h-3.5 leading-[14px] w-6" data-testid="month-row-label">
               {{ t(`log.weekday.${WEEKDAYS[day.weekday]}`) }}
             </div>
           </div>
@@ -226,10 +215,8 @@ import { setsLevel, type GraphDay, type TrainingGraph } from "@/utils/trainingGr
 
 const props = defineProps<{
   graph: TrainingGraph;
-  /** The label of the plan's next session, e.g. W7 A */
-  nextPlanned?: string | null;
 }>();
-const emit = defineEmits<{ (e: "open", workoutId: string): void; (e: "plan"): void }>();
+const emit = defineEmits<{ (e: "open", workoutId: string): void }>();
 const { t, locale } = useI18n();
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;

@@ -730,6 +730,9 @@ export const handlers: HttpHandler[] = [
     if (!/^[A-Za-z0-9_.-]{1,64}$/.test(key)) return invalid(["path.key is invalid"]);
     const body = await readBody(request);
     if (!("value" in body)) return invalid(["body.value is required"]);
+    // Like the server, a setting with fixed values takes only those
+    const known: Record<string, unknown[]> = { weekStart: ["monday", "sunday"] };
+    if (known[key] && !known[key].includes(body.value)) return invalid([`${key} takes one of ${known[key].join(", ")}`]);
     state.settings[key] = clone(body.value);
     return noContent();
   }),

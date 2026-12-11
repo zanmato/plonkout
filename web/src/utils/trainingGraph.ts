@@ -64,25 +64,12 @@ export function weekStartOf(date: Date, weekStart = 0): Date {
   return first;
 }
 
-/**
- * The first day of the week, Monday 0 to Sunday 6: Monday in Swedish, else
- * the locale's own where the browser knows it, else Monday.
- */
-export function localeWeekStart(locale: string, browserLocale = typeof navigator === "undefined" ? "" : navigator.language): number {
-  if (locale.startsWith("sv")) return 0;
-  // The app's "en" says nothing of the region, the browser's en-GB or en-US does
-  const tag = browserLocale.startsWith(locale) ? browserLocale : locale;
-  try {
-    const info = new Intl.Locale(tag) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay: number };
-      weekInfo?: { firstDay: number };
-    };
-    const firstDay = info.getWeekInfo?.().firstDay ?? info.weekInfo?.firstDay;
-    if (firstDay) return (firstDay + 6) % 7;
-  } catch {
-    // An unknown tag starts on Monday
-  }
-  return 0;
+/** The user's first day of the week, a setting */
+export type WeekStart = "monday" | "sunday";
+
+/** The weekday a week starts on, Monday 0 to Sunday 6 */
+export function weekStartDay(setting: unknown): number {
+  return setting === "sunday" ? 6 : 0;
 }
 
 function addDays(date: Date, days: number): Date {

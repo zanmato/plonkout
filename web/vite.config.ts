@@ -63,6 +63,9 @@ export default defineConfig({
     }),
   ],
   server: {
+    // 5173 belongs to another project, and a busy port fails rather than drifts
+    port: 5180,
+    strictPort: true,
     // The Go server answers everything that is not the SPA.
     proxy: Object.fromEntries(
       ["/api", "/oauth", "/.well-known", "/mcp"].map((path) => [

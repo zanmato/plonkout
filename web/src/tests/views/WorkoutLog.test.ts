@@ -370,7 +370,7 @@ describe("WorkoutLog.vue", () => {
         ],
       });
 
-    it("shows this week, workouts a week and the plan's next session", async () => {
+    it("shows this week and workouts a week", async () => {
       seedWeeks();
       wrapper = mount(WorkoutLog, { attachTo: document.body });
       await flushPromises();
@@ -381,20 +381,16 @@ describe("WorkoutLog.vue", () => {
       expect(states).toEqual(["done", "rest", "rest", "rest", "rest", "rest", "rest"]);
       expect(wrapper.find('[data-testid="week-day-4"]').attributes("aria-label")).toContain("Today");
       expect(wrapper.find('[data-testid="streak"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="next-session-chip"]').exists()).toBe(false);
 
       // A bar a week, this one on the right, with its count readable
       const bars = wrapper.findAll('[data-testid="bar"]');
       expect(bars).toHaveLength(12);
       expect(bars.slice(-4).map((bar) => bar.text())).toEqual(["3", "3", "3", "1"]);
-      // jsdom's browser locale is en-US, so the week starts on Sunday
-      expect(bars.at(-1)!.attributes("aria-label")).toBe("Week of Dec 6: 1 workout");
+      // Weeks start on Monday unless the user says otherwise
+      expect(bars.at(-1)!.attributes("aria-label")).toBe("Week of Dec 7: 1 workout");
+      expect(wrapper.find('[data-testid="month-row-label"]').text()).toBe("Mon");
       expect(bars[0]!.attributes("aria-label")).toContain("no workouts");
-
-      // The plan's next session, which leads to the Plan tab
-      const chip = wrapper.find('[data-testid="next-session-chip"]');
-      expect(chip.text()).toContain("Next: W1 A");
-      await chip.trigger("click");
-      expect(mockPush).toHaveBeenCalledWith({ name: "plan" });
 
       // The latest day trained is shown below
       expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("Arms 7");
@@ -403,16 +399,27 @@ describe("WorkoutLog.vue", () => {
       await wrapper.find('[data-testid="week-day-1"]').trigger("click");
       expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("Rest day");
       expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("Nothing logged");
-      await wrapper.find('[data-testid="week-day-5"]').trigger("click");
+      await wrapper.find('[data-testid="week-day-6"]').trigger("click");
       expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("");
       expect(wrapper.find('[data-testid="day-detail-body"]').exists()).toBe(false);
     });
 
-    it("has no next session chip without a plan", async () => {
-      backend.seed({ workouts: [lift(new Date(2026, 11, 7, 17), 36)] });
+    it("starts the weeks on Sunday when that is the setting", async () => {
+      backend.seed({ settings: { weekStart: "sunday" }, workouts: [lift(new Date(2026, 11, 7, 17), 36)] });
       wrapper = mount(WorkoutLog, { attachTo: document.body });
       await flushPromises();
-      expect(wrapper.find('[data-testid="next-session-chip"]').exists()).toBe(false);
+      expect(wrapper.vm.graph.thisWeek.days.map((d: { key: string }) => d.key)).toEqual([
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08",
+        "2026-12-09",
+        "2026-12-10",
+        "2026-12-11",
+        "2026-12-12",
+      ]);
+      expect(wrapper.findAll('[data-testid="bar"]').at(-1)!.attributes("aria-label")).toBe("Week of Dec 6: 1 workout");
+      // The 4 month graph's rows start on Sunday too
+      expect(wrapper.find('[data-testid="month-row-label"]').text()).toBe("Sun");
     });
 
     it("opens a day's workout on a second tap in the 4 month graph", async () => {

@@ -106,9 +106,7 @@
             <TrainingCard
               v-if="item.type === 'graph'"
               :graph="graph!"
-              :next-planned="nextPlanned?.session.label ?? null"
               @open="editWorkout"
-              @plan="router.push({ name: 'plan' })"
             />
 
             <!-- Month header, a divider that folds the month -->
@@ -206,7 +204,7 @@ import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
 import { DynamicScroller, DynamicScrollerItem } from "vue3-virtual-scroller";
-import { getAllWorkoutSummaries, getWorkout, getWorkoutSummaries, saveWorkout } from "@/api/data";
+import { getAllWorkoutSummaries, getSetting, getWorkout, getWorkoutSummaries, saveWorkout } from "@/api/data";
 import { getQueue } from "@/api/plans";
 import { usePlanSession } from "@/composables/usePlanSession";
 import { copyExercise } from "@/utils/copyExercise";
@@ -220,7 +218,8 @@ import TrainingCard from "@/components/TrainingCard.vue";
 import {
   buildTrainingGraph,
   graphStart,
-  localeWeekStart,
+  weekStartDay,
+  type WeekStart,
   type TrainingGraph,
 } from "@/utils/trainingGraph";
 import type {
@@ -265,7 +264,7 @@ interface ExerciseRow {
 }
 
 const router = useRouter();
-const { t, d, locale } = useI18n();
+const { t, d } = useI18n();
 const { showError } = useToast();
 const { start, starting } = usePlanSession();
 const { distanceUnit, weightUnit } = useUnits();
@@ -580,13 +579,13 @@ function seconds(time: string): number {
 }
 
 /**
- * Load the last 4 months for the graph, in weeks that start on the locale's
- * first day
+ * Load the last 4 months for the graph, in weeks that start on the user's
+ * first day of the week
  */
 async function loadGraph() {
   const today = new Date();
   try {
-    const weekStart = localeWeekStart(locale.value);
+    const weekStart = weekStartDay(await getSetting<WeekStart>("weekStart", "monday").catch(() => "monday"));
     const from = graphStart(today, weekStart);
     const recent = await getAllWorkoutSummaries({ from, records: false });
     graph.value = buildTrainingGraph(recent, today, { weekStart });

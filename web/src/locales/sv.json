@@ -251,6 +251,12 @@
       "description": "Program anger vikter för enarmsövningar för denna arm, den andra armen får sin andel.",
       "right": "Höger",
       "left": "Vänster"
+    },
+    "weekStart": {
+      "title": "Första veckodagen",
+      "description": "Där veckorna under Logg börjar.",
+      "monday": "Måndag",
+      "sunday": "Söndag"
     }
   },
   "templates": {
@@ -620,7 +626,6 @@
       "rest": "vilodag"
     },
     "record": "Nytt rekord",
-    "next": "Nästa: {session}",
     "bars": "Pass per vecka, de senaste 12 veckorna",
     "barAria": "Veckan från {date}: inga pass | Veckan från {date}: {count} pass | Veckan från {date}: {count} pass",
     "barsTitle": "Pass per vecka",

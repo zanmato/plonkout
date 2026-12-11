@@ -106,6 +106,26 @@
           />
         </div>
 
+        <!-- First day of the week, for the Log tab's weeks -->
+        <div class="mb-6">
+          <h3 class="text-xl font-semibold text-black dark:text-white mb-2">
+            {{ t("settings.weekStart.title") }}
+          </h3>
+          <p class="text-sm text-black dark:text-white opacity-70 mb-4">
+            {{ t("settings.weekStart.description") }}
+          </p>
+          <SelectButton
+            v-model="weekStart"
+            :options="weekStartOptions"
+            optionLabel="label"
+            optionValue="value"
+            :allowEmpty="false"
+            class="w-full"
+            data-testid="week-start"
+            @change="saveSetting('weekStart', weekStart)"
+          />
+        </div>
+
         <!-- Rest Timer Setting -->
         <div class="mb-6">
           <h3 class="text-xl font-semibold text-black dark:text-white mb-2">
@@ -217,6 +237,7 @@ import {
 import { getLocalPref, setLocalPref, type Theme } from "@/utils/localPrefs";
 import { useToast } from "@/composables/useToast";
 import type { DominantArm } from "@/utils/plan";
+import type { WeekStart } from "@/utils/trainingGraph";
 import NeoHeader from "@/components/NeoHeader.vue";
 import NeoPanel from "@/components/NeoPanel.vue";
 import AccountSettings from "@/components/AccountSettings.vue";
@@ -243,6 +264,7 @@ const compareScope = ref<CompareScope>("intensity");
 const distanceUnit = ref("km");
 const theme = ref<Theme>("system");
 const dominantArm = ref<DominantArm>("right");
+const weekStart = ref<WeekStart>("monday");
 const rest = useRestTimer();
 const restSeconds = ref(DEFAULT_REST_SECONDS);
 const restOptions = REST_PRESETS.map((value) => ({ value, label: formatRest(value) }));
@@ -271,6 +293,10 @@ const compareScopeOptions = computed(() =>
   })),
 );
 
+const weekStartOptions = computed(() => [
+  { value: "monday", label: t("settings.weekStart.monday") },
+  { value: "sunday", label: t("settings.weekStart.sunday") },
+]);
 const dominantArmOptions = computed(() => [
   { value: "right", label: t("settings.dominantArm.right") },
   { value: "left", label: t("settings.dominantArm.left") },
@@ -417,6 +443,7 @@ async function loadSettings() {
     weightUnit.value = savedWeightUnit;
     distanceUnit.value = savedDistanceUnit;
     dominantArm.value = await getSetting<DominantArm>("dominantArm", "right");
+    weekStart.value = (await getSetting<WeekStart>("weekStart", "monday")) === "sunday" ? "sunday" : "monday";
     await loadRestSettings();
     restSeconds.value = rest.settings.defaultSeconds;
   } catch (error) {

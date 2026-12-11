@@ -8,7 +8,7 @@ log_level = "debug"
 addr = "127.0.0.1:8090"
 # The origin the browser uses. In development that is the Vite dev server,
 # which proxies /api, /oauth, /.well-known and /mcp to this process.
-base_url = "http://localhost:5173"
+base_url = "http://localhost:5180"
 
 [database]
 app = "postgres://plonkout_app:plonkout_app@127.0.0.1:5449/plonkout?sslmode=disable"

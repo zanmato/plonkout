@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildTrainingGraph, graphStart, localeWeekStart, setsLevel } from "@/utils/trainingGraph";
+import { buildTrainingGraph, graphStart, setsLevel, weekStartDay } from "@/utils/trainingGraph";
 import type { WorkoutSummary } from "@/types/domain";
 
 // Friday Dec 11 2026, a week that starts on Monday Dec 7
@@ -70,8 +70,8 @@ describe("buildTrainingGraph", () => {
     expect(graph.total).toBe(30);
   });
 
-  it("starts the week on the locale's first day", () => {
-    const graph = buildTrainingGraph([], today, { weekStart: 6 });
+  it("starts the week on Sunday when the user says so", () => {
+    const graph = buildTrainingGraph([], today, { weekStart: weekStartDay("sunday") });
     expect(graph.thisWeek.days.map((d) => d.key)).toEqual([
       "2026-12-06",
       "2026-12-07",
@@ -82,9 +82,9 @@ describe("buildTrainingGraph", () => {
       "2026-12-12",
     ]);
     expect(graph.thisWeek.days[0]!.weekday).toBe(6);
-    expect(localeWeekStart("sv", "en-US")).toBe(0);
-    expect(localeWeekStart("en", "en-GB")).toBe(0);
-    expect(localeWeekStart("en", "en-US")).toBe(6);
+    // The 4 month graph's rows start on the same day
+    expect(graph.weeks[0]!.days[0]!.weekday).toBe(6);
+    expect([weekStartDay("monday"), weekStartDay(undefined), weekStartDay("sunday")]).toEqual([0, 0, 6]);
   });
 
   it("colors by sets in four steps", () => {

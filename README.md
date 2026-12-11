@@ -33,10 +33,10 @@ You need Go 1.27, Node 25 with pnpm, Docker and [sqlc](https://sqlc.dev).
 make up                                  # Postgres on 127.0.0.1:5449
 cp server/config.example.toml server/config.toml
 make run                                 # the server on :8090, migrating first
-make web                                 # Vite on :5173, proxying the API to the server
+make web                                 # Vite on :5180, proxying the API to the server
 ```
 
-Open http://localhost:5173. Passkeys work on `localhost` without https.
+Open http://localhost:5180. Passkeys work on `localhost` without https.
 
 | Command         | What it does                                                 |
 | --------------- | ------------------------------------------------------------ |

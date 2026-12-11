@@ -9,6 +9,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/zanmato/plonkout/server/internal/platform/api"
@@ -38,8 +40,21 @@ func (s *Service) All(ctx context.Context) (map[string]json.RawMessage, error) {
 	return out, nil
 }
 
+// known lists the values of the settings that only take some, so a client
+// cannot store one the others do not understand.
+var known = map[string][]string{
+	// The first day of the week on the Log tab, monday when unset.
+	"weekStart": {"monday", "sunday"},
+}
+
 // Put stores one setting.
 func (s *Service) Put(ctx context.Context, key string, value json.RawMessage) error {
+	if allowed, ok := known[key]; ok {
+		var v string
+		if err := json.Unmarshal(value, &v); err != nil || !slices.Contains(allowed, v) {
+			return api.Errorf(http.StatusUnprocessableEntity, "invalid_setting", "%s takes one of %s", key, strings.Join(allowed, ", "))
+		}
+	}
 	return s.q.PutSetting(ctx, settingdb.PutSettingParams{Key: key, Value: value})
 }
 
