@@ -20,8 +20,8 @@
 
     <!-- Content -->
     <div class="flex-1">
-      <div v-if="loading" class="flex items-center justify-center h-32">
-        <div class="text-gray-500">{{ t("workout.loading") }}</div>
+      <div v-if="loading" class="flex items-center justify-center py-12">
+        <DumbbellLoader :label="t('workout.loading')" />
       </div>
 
       <div v-else-if="templates.length === 0" class="p-4">
@@ -98,6 +98,7 @@ import NeoHeader from "@/components/NeoHeader.vue";
 import DestructiveButton from "@/components/DestructiveButton.vue";
 import { useToast } from "@/composables/useToast";
 import type { Id, Workout, WorkoutTemplate } from "@/types/domain";
+import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 const router = useRouter();
 const { t } = useI18n();

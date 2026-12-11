@@ -346,7 +346,9 @@ describe("ExerciseSelector.vue", () => {
       wrapper = createWrapper();
       await nextTick();
 
-      expect(wrapper.text()).toContain("Loading exercises...");
+      const loader = document.querySelector('[data-testid="dumbbell-loader"]')!;
+      expect(loader.getAttribute("aria-label")).toBe("Loading exercises...");
+      expect(loader.querySelector("svg")!.getAttribute("width")).toBe("64");
       expect(wrapper.vm.loading).toBe(true);
     });
   });

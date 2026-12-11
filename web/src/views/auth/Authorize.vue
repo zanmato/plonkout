@@ -6,9 +6,9 @@
         <h1 class="text-2xl font-black text-black dark:text-white mt-2">{{ t("oauth.title") }}</h1>
       </div>
 
-      <NeoPanel v-if="loading" class="text-center text-black dark:text-white">
-        {{ t("common.loading") }}
-      </NeoPanel>
+      <div v-if="loading" class="flex items-center justify-center py-12">
+        <DumbbellLoader />
+      </div>
 
       <NeoPanel v-else-if="error" class="flex flex-col gap-3" data-testid="consent-error">
         <p class="font-bold text-red-600">{{ t("oauth.invalid") }}</p>
@@ -58,6 +58,7 @@ import NeoPanel from "@/components/NeoPanel.vue";
 import type { ConsentPrompt } from "@/api";
 import { authorizationParams, decideConsent, getConsentPrompt } from "@/api/oauth";
 import { describeError } from "@/views/auth/authFlow";
+import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 const { t } = useI18n();
 useHead({ title: () => t("oauth.title") });

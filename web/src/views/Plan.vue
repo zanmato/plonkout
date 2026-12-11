@@ -21,8 +21,8 @@
     <ConnectAssistantSheet v-if="connectOpen" @close="connectOpen = false" />
 
     <div class="flex-1 p-4 space-y-6">
-      <div v-if="loading" class="flex items-center justify-center h-32">
-        <div class="text-gray-500">{{ t("common.loading") }}</div>
+      <div v-if="loading" class="flex items-center justify-center py-12">
+        <DumbbellLoader />
       </div>
 
       <!-- Plans are written by an assistant, the app only follows them -->
@@ -343,6 +343,7 @@ import type {
   PlannedSession,
   QueueEntry,
 } from "@/types/domain";
+import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 const router = useRouter();
 const { t, d } = useI18n();

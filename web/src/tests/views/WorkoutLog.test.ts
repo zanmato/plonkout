@@ -54,7 +54,10 @@ describe("WorkoutLog.vue", () => {
     it("shows loading state initially", () => {
       // Assert synchronously, before the workouts request can answer.
       const loadingWrapper = createWrapper();
-      expect(loadingWrapper.find(".text-gray-500").text()).toBe("Loading...");
+      const loader = loadingWrapper.find('[data-testid="dumbbell-loader"]');
+      expect(loader.attributes("role")).toBe("status");
+      expect(loader.attributes("aria-label")).toBe("Loading...");
+      expect(loader.find("svg").attributes("width")).toBe("120");
     });
 
     it("navigates to new workout when add button is clicked", async () => {

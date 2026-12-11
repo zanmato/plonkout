@@ -32,11 +32,8 @@
     </template>
 
     <div data-testid="exercise-selector-content">
-      <div
-        v-if="loading"
-        class="text-center py-8 text-black dark:text-white opacity-70"
-      >
-        {{ t("exercise.selector.loading") }}
+      <div v-if="loading" class="flex items-center justify-center py-8">
+        <DumbbellLoader :size="64" :label="t('exercise.selector.loading')" />
       </div>
 
       <div
@@ -227,6 +224,7 @@ import type {
   MuscleGroup,
   WorkoutExercise,
 } from "@/types/domain";
+import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 interface ExerciseGroup {
   muscleGroup: string;

@@ -47,6 +47,13 @@ describe("Authorize", () => {
     });
   }
 
+  it("shows the loader while the request is read", async () => {
+    const wrapper = mount(Authorize);
+    expect(wrapper.find('[data-testid="dumbbell-loader"]').attributes("aria-label")).toBe("Loading...");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="dumbbell-loader"]').exists()).toBe(false);
+  });
+
   it("shows who is asking and where the answer goes", async () => {
     const seen: { query?: URLSearchParams } = {};
     server.use(promptHandler(seen));

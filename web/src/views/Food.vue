@@ -44,8 +44,8 @@
         </NeoButton>
       </div>
 
-      <div v-if="!diary" class="flex items-center justify-center h-32">
-        <div class="text-gray-500">{{ t("common.loading") }}</div>
+      <div v-if="!diary" class="flex items-center justify-center py-12">
+        <DumbbellLoader />
       </div>
 
       <template v-else>
@@ -314,6 +314,7 @@ import { useUnits } from "@/composables/useUnits";
 import type { Day, DayKey, FoodEntry, Meal, RecentMeals } from "@/types/domain";
 import { addDays, dateOf, isDayKey, today } from "@/utils/day";
 import { parseDecimal } from "@/utils/number";
+import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 const CIRCUMFERENCE = 2 * Math.PI * 52;
 

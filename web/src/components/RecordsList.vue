@@ -19,7 +19,9 @@
       </button>
     </div>
 
-    <div v-if="loading" class="text-sm opacity-70">{{ t("statistics.loading") }}</div>
+    <div v-if="loading" class="flex items-center justify-center py-8">
+      <DumbbellLoader :size="64" :label="t('statistics.loading')" />
+    </div>
 
     <template v-else>
       <p class="text-sm font-semibold" data-testid="records-summary">
@@ -93,6 +95,7 @@ import NeoPanel from "@/components/NeoPanel.vue";
 import { getRecords, getSetting } from "@/api/data";
 import { useUnits } from "@/composables/useUnits";
 import type { Records, RepRecord } from "@/types/domain";
+import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 const emit = defineEmits<{ (e: "open", exerciseName: string): void }>();
 const { t, locale } = useI18n();

@@ -9,8 +9,8 @@
     </NeoHeader>
 
     <div class="flex-1 p-4">
-      <div v-if="loading" class="flex items-center justify-center h-32">
-        <div class="text-gray-500">{{ t("common.loading") }}</div>
+      <div v-if="loading" class="flex items-center justify-center py-12">
+        <DumbbellLoader />
       </div>
 
       <form v-else class="space-y-4" data-testid="goal-form" @submit.prevent="save">
@@ -99,6 +99,7 @@ import { useToast } from "@/composables/useToast";
 import { useUnits } from "@/composables/useUnits";
 import type { NutritionGoalDraft } from "@/types/domain";
 import { parseDecimal } from "@/utils/number";
+import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 type Direction = NutritionGoalDraft["direction"];
 

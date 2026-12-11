@@ -22,8 +22,8 @@
       </div>
 
       <!-- Loading State -->
-      <div v-if="loading" class="flex items-center justify-center h-32">
-        <div class="text-gray-500">{{ t("statistics.loading") }}</div>
+      <div v-if="loading" class="flex items-center justify-center py-8">
+        <DumbbellLoader :size="64" :label="t('statistics.loading')" />
       </div>
 
       <!-- No Data State -->
@@ -168,6 +168,7 @@ import { lockScroll } from "@/utils/scrollLock";
 import NeoPanel from "@/components/NeoPanel.vue";
 import type { DateLike, Exercise, Intensity, WorkoutSet } from "@/types/domain";
 import "chartjs-adapter-date-fns";
+import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 Chart.register(...registerables);
 

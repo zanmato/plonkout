@@ -33,8 +33,8 @@
       </div>
 
       <div v-show="view === 'overview'">
-      <div v-if="loading" class="flex items-center justify-center h-32">
-        <div class="text-gray-500">{{ t("statistics.loading") }}</div>
+      <div v-if="loading" class="flex items-center justify-center py-12">
+        <DumbbellLoader :label="t('statistics.loading')" />
       </div>
 
       <NeoPanel v-else-if="workouts.length === 0" class="text-center py-8 m-4">
@@ -184,6 +184,7 @@ import NeoButton from "@/components/NeoButton.vue";
 import RecordsList from "@/components/RecordsList.vue";
 import ExerciseStats from "@/components/ExerciseStats.vue";
 import "chartjs-adapter-date-fns";
+import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 Chart.register(...registerables);
 

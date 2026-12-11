@@ -79,8 +79,8 @@
 
     <!-- Content -->
     <div class="flex-1 mt-4">
-      <div v-if="loading" class="flex items-center justify-center h-32">
-        <div class="text-gray-500">{{ t("workout.loading") }}</div>
+      <div v-if="loading" class="flex items-center justify-center py-12">
+        <DumbbellLoader :label="t('workout.loading')" />
       </div>
 
       <NeoPanel
@@ -243,6 +243,7 @@ import type {
   WorkoutSet,
   WorkoutSummary,
 } from "@/types/domain";
+import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 interface MonthGroup {
   monthYear: string;
