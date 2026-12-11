@@ -744,6 +744,14 @@ function closeStats() {
   }
 }
 
+// A link or Back to the same page with another view switches to it
+watch(
+  () => route.query.view,
+  (next) => {
+    view.value = next === "records" ? "records" : "overview";
+  },
+);
+
 // Back, or forward again, follows the address
 watch(
   () => route.query.stats,

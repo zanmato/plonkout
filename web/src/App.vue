@@ -72,6 +72,7 @@ import { useHead } from "@unhead/vue";
 import { useRegisterSW } from "virtual:pwa-register/vue";
 import { getLocalPref, type Theme } from "@/utils/localPrefs";
 import { nextViewKey, type KeyedRoute } from "@/utils/viewKey";
+import { followVisualViewport } from "@/utils/viewport";
 import RestBar from "@/components/RestBar.vue";
 import { setRestNotificationText } from "@/composables/useRestTimer";
 import VoltToast from "@/volt/Toast.vue";
@@ -264,16 +265,6 @@ watch(needRefresh, (needRefresh) => {
   }
 });
 
-// iOS does not always give the page its height back when the keyboard is
-// dismissed, so the visible height is followed and a reflow forced
-function handleViewportChange() {
-  document.documentElement.style.setProperty("--actual-viewport-height", `${window.visualViewport!.height}px`);
-  document.body.style.transform = "translateZ(0)";
-  requestAnimationFrame(() => {
-    document.body.style.transform = "";
-  });
-}
-
 // The docked tabs and rest bar cover the bottom of the page, which keeps
 // that much room free below the content
 const dock = useTemplateRef<HTMLElement>("dock");
@@ -291,10 +282,8 @@ onUnmounted(() => dockObserver?.disconnect());
 onMounted(() => {
   loadAppSettings();
 
-  if ("visualViewport" in window) {
-    window.visualViewport!.addEventListener("resize", handleViewportChange);
-    handleViewportChange();
-  }
+  window.visualViewport?.addEventListener("resize", followVisualViewport);
+  followVisualViewport();
 });
 </script>
 

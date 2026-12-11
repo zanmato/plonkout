@@ -31,19 +31,17 @@
     </NeoHeader>
 
     <!--
-      The plan's next session, one tap from starting it. The card itself opens
-      the Plan tab, Start keeps its own tap.
+      The plan's next session, one tap from starting it. A tap anywhere else
+      on the card opens the Plan tab. For the keyboard the chevron is that
+      button, apart from Start.
     -->
     <div
       v-if="nextPlanned"
-      role="link"
-      tabindex="0"
-      class="mx-4 mt-4 flex items-center justify-between gap-3 bg-white border-3 border-nb-border rounded-xl p-3 shadow-brutal-sm cursor-pointer dark:bg-zinc-700 dark:text-white focus-visible:outline-2 focus-visible:outline-purple-500"
-      :aria-label="t('plan.openNext', { session: nextPlanned.session.label, plan: nextPlanned.planName })"
+      role="group"
+      :aria-label="t('plan.nextPlanned')"
+      class="mx-4 mt-4 flex items-center justify-between gap-3 bg-white border-3 border-nb-border rounded-xl p-3 shadow-brutal-sm cursor-pointer dark:bg-zinc-700 dark:text-white"
       data-testid="next-planned"
-      @click="router.push({ name: 'plan' })"
-      @keydown.enter.self="router.push({ name: 'plan' })"
-      @keydown.space.self.prevent="router.push({ name: 'plan' })"
+      @click="openPlan"
     >
       <div class="min-w-0 flex-1">
         <div class="text-xs font-semibold text-black dark:text-white opacity-70">
@@ -61,7 +59,6 @@
         :disabled="starting !== null"
         data-testid="start-next-planned"
         @click.stop="start(nextPlanned.session.id)"
-        @keydown.stop
       >
         <template #icon>
           <span class="material-icons text-base!">play_arrow</span>
@@ -72,7 +69,15 @@
             : t("plan.start")
         }}
       </NeoButton>
-      <span class="material-icons shrink-0 -ml-1 text-black dark:text-white opacity-60" aria-hidden="true">chevron_right</span>
+      <button
+        type="button"
+        class="shrink-0 -ml-1 flex items-center justify-center w-8 h-10 rounded-md text-black dark:text-white opacity-60 focus-visible:outline-2 focus-visible:outline-purple-500"
+        :aria-label="t('plan.openNext', { session: nextPlanned.session.label, plan: nextPlanned.planName })"
+        data-testid="open-plan"
+        @click.stop="openPlan"
+      >
+        <span class="material-icons" aria-hidden="true">chevron_right</span>
+      </button>
     </div>
 
     <!-- Content -->
@@ -241,6 +246,7 @@ import type {
   WorkoutSet,
   WorkoutSummary,
 } from "@/types/domain";
+import { takeLogRestore, tallEnoughFor } from "@/utils/scrollRestore";
 import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 interface MonthGroup {
@@ -469,6 +475,10 @@ function addWorkout() {
 /**
  * Navigate to edit existing workout
  */
+function openPlan() {
+  router.push({ name: "plan" });
+}
+
 function editWorkout(id: Id) {
   router.push({ name: "workout-edit", params: { id } });
 }
@@ -661,11 +671,29 @@ async function loadNextPlanned() {
   }
 }
 
-onMounted(() => {
-  loadWorkouts();
-  loadNextPlanned();
-  loadGraph();
+onMounted(async () => {
+  await Promise.all([loadWorkouts(), loadNextPlanned(), loadGraph()]);
+  await returnToPlace();
 });
+
+/**
+ * Back to the Log returns to where it was scrolled. The rows down to there
+ * are loaded first, page by page, until the page reaches that far or there
+ * are no more.
+ */
+async function returnToPlace() {
+  const top = takeLogRestore();
+  if (top === null) return;
+  await nextTick();
+  while (!tallEnoughFor(top) && nextCursor) {
+    const before = nextCursor;
+    await loadMore();
+    await nextTick();
+    // A page that failed to load ends it where it is
+    if (nextCursor === before) break;
+  }
+  window.scrollTo(0, top);
+}
 
 /**
  * Tailwind classes of an exercise's intensity dot

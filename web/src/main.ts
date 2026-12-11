@@ -12,6 +12,7 @@ import App from "@/App.vue";
 import { onUnauthorized } from "@/api";
 import { useAuth } from "@/composables/useAuth";
 import { scrollAfterNavigation } from "@/utils/viewKey";
+import { restoreLogTo, whenTallEnough } from "@/utils/scrollRestore";
 import "@/assets/css/app.css";
 import "vue3-virtual-scroller/dist/vue3-virtual-scroller.css";
 
@@ -106,8 +107,17 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
   routes,
-  // The document is the one scroller, so each new view starts at the top
-  scrollBehavior(to, from) {
+  // The document is the one scroller, so each new view starts at the top.
+  // Back and Forward return to where the page was, once it has loaded that
+  // far. The Log loads its pages up to there itself.
+  scrollBehavior(to, from, saved) {
+    if (saved) {
+      if (to.name === "log") {
+        restoreLogTo(saved.top);
+        return false;
+      }
+      return whenTallEnough(saved.top);
+    }
     return scrollAfterNavigation(from, to, window.history.state);
   },
 });

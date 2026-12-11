@@ -37,7 +37,8 @@
       "multipleExercises": "{totalSets} set av {exerciseCount} övningar"
     },
     "menuWorkout": "Pass",
-    "menuTemplate": "Mall"
+    "menuTemplate": "Mall",
+    "deleteSet": "Ta bort set"
   },
   "exercise": {
     "set": "Set",

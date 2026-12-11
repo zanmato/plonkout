@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { http, HttpResponse } from "msw";
+import { restoreLogTo, takeLogRestore } from "@/utils/scrollRestore";
 import WorkoutLog from "@/views/WorkoutLog.vue";
 import { API, server } from "../helpers/msw";
 import { backend } from "../mocks/backend";
@@ -333,13 +334,19 @@ describe("WorkoutLog.vue", () => {
       // Start does not also open the plan
       expect(mockPush).not.toHaveBeenCalledWith({ name: "plan" });
 
-      // The card itself opens the Plan tab, by tap or keyboard
+      // A tap on the card opens the Plan tab
       await card.trigger("click");
       expect(mockPush).toHaveBeenLastCalledWith({ name: "plan" });
       mockPush.mockClear();
-      expect(card.attributes("role")).toBe("link");
-      expect(card.attributes("tabindex")).toBe("0");
-      await card.trigger("keydown", { key: "Enter" });
+      // A group, not a link around a button. The keyboard gets a button of
+      // its own for the plan, apart from Start.
+      expect(card.attributes("role")).toBe("group");
+      expect(card.attributes("tabindex")).toBeUndefined();
+      const open = card.find('[data-testid="open-plan"]');
+      expect(open.element.tagName).toBe("BUTTON");
+      expect(open.attributes("aria-label")).toBe("W3 A of Peak block, open the plan");
+      await open.trigger("click");
+      expect(mockPush).toHaveBeenCalledTimes(1);
       expect(mockPush).toHaveBeenCalledWith({ name: "plan" });
     });
   });
@@ -563,6 +570,27 @@ describe("WorkoutLog.vue", () => {
       const before = requested.length;
       await scrollTo(wrapper.vm.flattenedItems.length * 70 - 700);
       expect(requested.length).toBe(before);
+    });
+
+    it("returns to where it was on Back, loading the rows down to there", async () => {
+      seedDays();
+      // As tall as a phone, each row 70px
+      Object.defineProperty(window, "innerHeight", { value: 700, configurable: true });
+      Object.defineProperty(document.documentElement, "scrollHeight", {
+        get: () => (wrapper?.vm?.flattenedItems?.length ?? 0) * 70,
+        configurable: true,
+      });
+      // Past the first page, which holds 69 workouts
+      const top = 85 * 70;
+      restoreLogTo(top);
+      wrapper = createWrapper();
+      await flushPromises();
+      await flushPromises();
+
+      expect(wrapper.vm.workouts.length).toBeGreaterThan(69);
+      expect(window.scrollY).toBe(top);
+      // Only once, a later visit starts at the top
+      expect(takeLogRestore()).toBeNull();
     });
 
     it("follows every page of the rest of a month", async () => {

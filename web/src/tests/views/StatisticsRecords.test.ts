@@ -109,6 +109,18 @@ describe("Statistics records", () => {
         return parts.filter(Boolean).join(" ");
       });
 
+  it("follows the view in the address on the same page", async () => {
+    await open();
+    expect(wrapper.find('[data-testid="view-records"]').attributes("aria-selected")).toBe("true");
+    // Back to the overview, or a link to it, without leaving Statistics
+    testRoute.query = {};
+    await flushPromises();
+    expect(wrapper.find('[data-testid="view-overview"]').attributes("aria-selected")).toBe("true");
+    testRoute.query = { view: "records" };
+    await flushPromises();
+    expect(wrapper.find('[data-testid="view-records"]').attributes("aria-selected")).toBe("true");
+  });
+
   it("shows this year's records with the other arm dimmed", async () => {
     await open();
     expect(testRouter.replace).toHaveBeenCalledWith({ query: { view: "records" } });

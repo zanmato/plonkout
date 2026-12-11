@@ -37,7 +37,8 @@
       "multipleExercises": "{totalSets} set of {exerciseCount} exercises | {totalSets} sets of {exerciseCount} exercises"
     },
     "menuWorkout": "Workout",
-    "menuTemplate": "Template"
+    "menuTemplate": "Template",
+    "deleteSet": "Delete set"
   },
   "exercise": {
     "set": "Set",
