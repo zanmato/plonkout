@@ -300,7 +300,8 @@ const topExercises = computed<ExerciseUsage[]>(() => {
 async function loadWorkouts() {
   try {
     loading.value = true;
-    workouts.value = await getAllWorkoutSummaries();
+    // Statistics shows no record stars, so skip working them out
+    workouts.value = await getAllWorkoutSummaries({ records: false });
 
     // Charts will be created automatically by watchers when canvases become available
   } catch (error) {
@@ -488,9 +489,11 @@ function createDurationChart() {
     durationChart.destroy();
   }
 
+  // The 10 newest workouts with a duration, oldest first. The list is newest first.
   const recentWorkouts = workouts.value
     .filter(hasDuration)
-    .slice(-10) // Last 10 workouts with duration
+    .slice(0, 10)
+    .reverse()
     .map((w) => {
       const start = new Date(w.started);
       const end = new Date(w.ended);

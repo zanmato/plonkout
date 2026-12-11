@@ -25,10 +25,18 @@ function newestFirst(a: Workout, b: Workout): number {
   return time(b.started) - time(a.started) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0);
 }
 
-/** left or right, empty for sets of both arms or no arm */
+/** Groups sets for their top set: left or right, empty for sets of both arms or no arm */
 export function armKey(arm: string): "" | "left" | "right" {
   return arm === "left" || arm === "right" ? arm : "";
 }
+
+/** The arms a set counts for in records, like workout.RecordArms */
+export function recordArms(arm: string): ("" | "left" | "right")[] {
+  return arm === "left" || arm === "right" ? [arm] : ["", "left", "right"];
+}
+
+/** Whether an earlier set of this arm counts for a record of the given arm */
+const countsFor = (setArm: string, arm: string) => setArm === "" || setArm === "both" || setArm === arm;
 
 const isWorking = (set: WorkoutSet) => set.type !== "warmup";
 
@@ -72,10 +80,14 @@ function summarize(exercise: WorkoutExercise): ExerciseSummary {
   const best = new Map<string, WorkoutSet>();
   let sets = 0;
   let volume = 0;
+  let totalSeconds = 0;
+  let totalDistance = 0;
   for (const set of exercise.sets) {
     if (!isWorking(set) || !isLogged(set)) continue;
     sets++;
     volume += (set.weight ?? 0) * (set.reps ?? 0);
+    totalSeconds += seconds(set.time);
+    totalDistance += set.distance ?? 0;
     const arm = armKey(set.arm);
     const current = best.get(arm);
     if (!current) {
@@ -109,30 +121,32 @@ function summarize(exercise: WorkoutExercise): ExerciseSummary {
     intensity: exercise.intensity,
     sets,
     volume,
+    totalSeconds,
+    totalDistance,
     topSets,
   };
 }
 
-/** Whether a set beats every earlier working set of the exercise and arm with as many reps or more */
-function isRecord(workouts: Workout[], name: string, arm: string, top: TopSet, started: string): boolean {
+/**
+ * Whether a set beats every earlier working set of the exercise and arm with
+ * as many reps or more. A set of both arms or no arm is one when it is for any
+ * arm it counts for. A first time is not a record.
+ */
+function isRecord(workouts: Workout[], name: string, top: TopSet, started: string): boolean {
   const weight = top.weight ?? 0;
   const reps = top.reps ?? 0;
   if (weight <= 0 || reps <= 0) return false;
-  return !workouts.some(
-    (w) =>
-      time(w.started) < time(started) &&
-      w.exercises.some(
-        (e) =>
-          key(e.name) === key(name) &&
-          e.sets.some(
-            (s) =>
-              isWorking(s) &&
-              armKey(s.arm) === arm &&
-              (s.reps ?? 0) >= reps &&
-              (s.weight ?? 0) >= weight,
-          ),
-      ),
-  );
+  const earlier = workouts
+    .filter((w) => time(w.started) < time(started))
+    .flatMap((w) => w.exercises.filter((e) => key(e.name) === key(name)))
+    .flatMap((e) => e.sets.filter(isWorking));
+  return recordArms(top.arm).some((arm) => {
+    const before = earlier.filter((s) => countsFor(s.arm, arm));
+    return (
+      before.some((s) => (s.weight ?? 0) > 0 && (s.reps ?? 0) > 0) &&
+      !before.some((s) => (s.reps ?? 0) >= reps && (s.weight ?? 0) >= weight)
+    );
+  });
 }
 
 const encodeCursor = (w: Workout) => btoa(`${w.started}|${w.id}`);
@@ -152,6 +166,8 @@ export interface PageQuery {
   to?: string | null;
   cursor?: string | null;
   limit?: number;
+  /** false leaves the record flags unset, like records=false */
+  records?: boolean;
 }
 
 /** A page of workouts in brief, or null for a cursor this list never gave out */
@@ -179,8 +195,10 @@ export function workoutPage(workouts: Workout[], query: PageQuery): WorkoutPage 
     durationSeconds: w.ended ? Math.trunc((time(w.ended) - time(w.started)) / 1000) : null,
     exercises: w.exercises.map((exercise) => {
       const summary = summarize(exercise);
-      for (const top of summary.topSets) {
-        top.record = isRecord(workouts, exercise.name, top.arm, top, w.started);
+      if (query.records !== false) {
+        for (const top of summary.topSets) {
+          top.record = isRecord(workouts, exercise.name, top, w.started);
+        }
       }
       return summary;
     }),
@@ -210,8 +228,13 @@ export function exerciseHistory(workouts: Workout[], names: string[], excludeId:
   }));
 }
 
-/** The standing rep max records, of a year when one is given */
-export function records(workouts: Workout[], year: number | null): Records {
+/** The calendar year of a moment in a time zone. Throws a RangeError for an unknown zone. */
+export function yearIn(date: string, timeZone: string): number {
+  return Number(new Intl.DateTimeFormat("en", { timeZone, year: "numeric" }).format(new Date(date)));
+}
+
+/** The standing rep max records, of a year in the time zone when one is given */
+export function records(workouts: Workout[], year: number | null, timeZone = "UTC"): Records {
   type Tracked = ExerciseRecords & { standing: Map<string, Map<number, RepRecord>> };
   const exercises = new Map<string, Tracked>();
   const oldestFirst = [...workouts].sort((a, b) => -newestFirst(a, b));
@@ -228,16 +251,17 @@ export function records(workouts: Workout[], year: number | null): Records {
         if (!isWorking(set) || weight <= 0 || reps <= 0) continue;
         tracked.name = e.name;
         if (e.exerciseId) tracked.exerciseId = e.exerciseId;
-        const arm = armKey(set.arm);
-        if (arm) tracked.singleArm = true;
-        const standing = tracked.standing.get(arm) ?? new Map<number, RepRecord>();
-        tracked.standing.set(arm, standing);
-        const beaten = [...standing.values()].every((r) => !(r.reps >= reps && r.weight >= weight));
-        if (!beaten) continue;
-        for (const [held, record] of standing) {
-          if (held < reps && record.weight <= weight) standing.delete(held);
+        if (armKey(set.arm)) tracked.singleArm = true;
+        for (const arm of recordArms(set.arm)) {
+          const standing = tracked.standing.get(arm) ?? new Map<number, RepRecord>();
+          tracked.standing.set(arm, standing);
+          const beaten = [...standing.values()].every((r) => !(r.reps >= reps && r.weight >= weight));
+          if (!beaten) continue;
+          for (const [held, record] of standing) {
+            if (held < reps && record.weight <= weight) standing.delete(held);
+          }
+          standing.set(reps, { reps, arm, weight, date: w.started, workoutId: w.id });
         }
-        standing.set(reps, { reps, arm, weight, date: w.started, workoutId: w.id });
       }
     }
   }
@@ -245,11 +269,14 @@ export function records(workouts: Workout[], year: number | null): Records {
   const years = new Set<number>();
   const out: ExerciseRecords[] = [];
   for (const tracked of exercises.values()) {
-    let all = [...tracked.standing.values()].flatMap((standing) => [...standing.values()]);
-    all.forEach((r) => years.add(new Date(r.date).getUTCFullYear()));
+    // Per arm for one arm exercises, as a whole for the rest
+    let all = [...tracked.standing]
+      .filter(([arm]) => (arm !== "") === tracked.singleArm)
+      .flatMap(([, standing]) => [...standing.values()]);
+    all.forEach((r) => years.add(yearIn(r.date, timeZone)));
     if (year) {
       const thatYear = new Set(
-        all.filter((r) => new Date(r.date).getUTCFullYear() === year).map((r) => r.reps),
+        all.filter((r) => yearIn(r.date, timeZone) === year).map((r) => r.reps),
       );
       all = all.filter((r) => thatYear.has(r.reps));
     }

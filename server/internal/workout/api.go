@@ -47,10 +47,11 @@ func Register(reg *api.Registry, s *Service) {
 			"previous answer. Narrow with from (inclusive) and to (exclusive).",
 		Tags: tags, Errors: []int{http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, in *struct {
-		From   time.Time `query:"from" required:"false" doc:"Only workouts started at or after this time."`
-		To     time.Time `query:"to" required:"false" doc:"Only workouts started before this time."`
-		Cursor string    `query:"cursor" required:"false" maxLength:"200" doc:"The next cursor of the previous page."`
-		Limit  int32     `query:"limit" required:"false" minimum:"1" maximum:"500" doc:"At most this many workouts, 30 when left out."`
+		From    time.Time `query:"from" required:"false" doc:"Only workouts started at or after this time."`
+		To      time.Time `query:"to" required:"false" doc:"Only workouts started before this time."`
+		Cursor  string    `query:"cursor" required:"false" maxLength:"200" doc:"The next cursor of the previous page."`
+		Limit   int32     `query:"limit" required:"false" minimum:"1" maximum:"500" doc:"At most this many workouts, 30 when left out."`
+		Records bool      `query:"records" required:"false" default:"true" doc:"Whether to work out the record flags, true when left out. Pass false when they are not shown."`
 	}) (*struct{ Body WorkoutPage }, error) {
 		limit := in.Limit
 		if limit == 0 {
@@ -58,6 +59,7 @@ func Register(reg *api.Registry, s *Service) {
 		}
 		page, err := s.Summaries(ctx, PageFilter{
 			From: optionalTime(in.From), To: optionalTime(in.To), Cursor: in.Cursor, Limit: limit,
+			SkipRecords: !in.Records,
 		})
 		if err != nil {
 			return nil, err

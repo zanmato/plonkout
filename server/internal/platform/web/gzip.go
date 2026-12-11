@@ -29,8 +29,9 @@ func Gzip(next http.Handler) http.Handler {
 			return
 		}
 		gw := &gzipResponseWriter{ResponseWriter: w}
-		defer gw.close()
 		next.ServeHTTP(gw, r)
+		// Not deferred: after a panic nothing held back should go out as a 200.
+		gw.close()
 	})
 }
 
@@ -72,33 +73,72 @@ func compressible(contentType string) bool {
 	return strings.HasSuffix(mediaType, "+json")
 }
 
+// gzipResponseWriter holds the start of a body back until it knows whether
+// compressing pays: the first gzipMinSize bytes, the end of the response or a
+// flush, whichever comes first. Only then are the headers sent.
 type gzipResponseWriter struct {
 	http.ResponseWriter
 	gz      *gzip.Writer
+	status  int
+	buf     []byte
 	decided bool
 }
 
-// decide looks at the headers as the response starts and switches to gzip
-// when the body is worth it.
-func (w *gzipResponseWriter) decide(status int) {
+// bodiless says a status never carries a body, so there is nothing to wait for.
+func bodiless(status int) bool {
+	return status == http.StatusNoContent || status == http.StatusNotModified
+}
+
+// decide sends the headers, switching to gzip when the body is worth it, and
+// then whatever was held back. complete says the held back bytes are all
+// there will be before the headers must go out.
+func (w *gzipResponseWriter) decide(complete bool) error {
 	w.decided = true
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
 	h := w.Header()
-	if status < 200 || status == http.StatusNoContent || status == http.StatusNotModified ||
-		status == http.StatusPartialContent || h.Get("Content-Encoding") != "" ||
-		h.Get("Content-Range") != "" || !compressible(h.Get("Content-Type")) {
-		return
+	if h.Get("Content-Type") == "" && len(w.buf) > 0 && !bodiless(w.status) {
+		h.Set("Content-Type", http.DetectContentType(w.buf))
+	}
+	if w.compress(complete) {
+		h.Del("Content-Length")
+		h.Set("Content-Encoding", "gzip")
+		// A strong validator names the exact bytes, which are now different.
+		if etag := h.Get("ETag"); etag != "" && !strings.HasPrefix(etag, "W/") {
+			h.Set("ETag", "W/"+etag)
+		}
+		w.gz = gzipWriters.Get().(*gzip.Writer)
+		w.gz.Reset(w.ResponseWriter)
+	}
+	w.ResponseWriter.WriteHeader(w.status)
+	held := w.buf
+	w.buf = nil
+	if len(held) == 0 {
+		return nil
+	}
+	_, err := w.write(held)
+	return err
+}
+
+func (w *gzipResponseWriter) compress(complete bool) bool {
+	h := w.Header()
+	if w.status < 200 || bodiless(w.status) || w.status == http.StatusPartialContent ||
+		h.Get("Content-Encoding") != "" || h.Get("Content-Range") != "" || !compressible(h.Get("Content-Type")) {
+		return false
 	}
 	if length, err := strconv.Atoi(h.Get("Content-Length")); err == nil && length < gzipMinSize {
-		return
+		return false
 	}
-	h.Del("Content-Length")
-	h.Set("Content-Encoding", "gzip")
-	// A strong validator names the exact bytes, which are now different.
-	if etag := h.Get("ETag"); etag != "" && !strings.HasPrefix(etag, "W/") {
-		h.Set("ETag", "W/"+etag)
+	// A short body that is already complete is not worth it.
+	return !complete || len(w.buf) >= gzipMinSize
+}
+
+func (w *gzipResponseWriter) write(b []byte) (int, error) {
+	if w.gz != nil {
+		return w.gz.Write(b)
 	}
-	w.gz = gzipWriters.Get().(*gzip.Writer)
-	w.gz.Reset(w.ResponseWriter)
+	return w.ResponseWriter.Write(b)
 }
 
 func (w *gzipResponseWriter) WriteHeader(status int) {
@@ -107,27 +147,34 @@ func (w *gzipResponseWriter) WriteHeader(status int) {
 		w.ResponseWriter.WriteHeader(status)
 		return
 	}
-	if !w.decided {
-		w.decide(status)
+	if w.decided || w.status != 0 {
+		return
 	}
-	w.ResponseWriter.WriteHeader(status)
+	w.status = status
+	if bodiless(status) {
+		_ = w.decide(true)
+	}
 }
 
 func (w *gzipResponseWriter) Write(b []byte) (int, error) {
-	if !w.decided {
-		if w.Header().Get("Content-Type") == "" {
-			w.Header().Set("Content-Type", http.DetectContentType(b))
+	if w.decided {
+		return w.write(b)
+	}
+	w.buf = append(w.buf, b...)
+	if len(w.buf) >= gzipMinSize {
+		if err := w.decide(false); err != nil {
+			return 0, err
 		}
-		w.WriteHeader(http.StatusOK)
 	}
-	if w.gz != nil {
-		return w.gz.Write(b)
-	}
-	return w.ResponseWriter.Write(b)
+	return len(b), nil
 }
 
-// Flush sends what was written so far, so streamed answers still stream.
+// Flush sends what was written so far, so streamed answers still stream. A
+// flush before the body is known to be long sends it as it is.
 func (w *gzipResponseWriter) Flush() {
+	if !w.decided {
+		_ = w.decide(true)
+	}
 	if w.gz != nil {
 		_ = w.gz.Flush()
 	}
@@ -137,7 +184,11 @@ func (w *gzipResponseWriter) Flush() {
 // Unwrap lets http.ResponseController reach the underlying writer.
 func (w *gzipResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
+// close ends the response: whatever is still held back goes out now.
 func (w *gzipResponseWriter) close() {
+	if !w.decided {
+		_ = w.decide(true)
+	}
 	if w.gz == nil {
 		return
 	}

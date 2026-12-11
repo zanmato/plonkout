@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import WorkoutLog from "@/views/WorkoutLog.vue";
 import { API, server } from "../helpers/msw";
 import { backend } from "../mocks/backend";
+import { workoutPage } from "../mocks/workoutViews";
 import { mockPush } from "../setup";
 
 // Mock virtual scroller components
@@ -160,8 +161,9 @@ describe("WorkoutLog.vue", () => {
       const summary2 = vm.getWorkoutSummary(workout2);
       const summary3 = vm.getWorkoutSummary(workout3);
 
-      // Workout1 (newest): Cardio workout with Running, two sets
-      expect(summary1).toEqual(["2 sets of Running"]);
+      // Workout1 (newest): Cardio workout with Running
+      // Running: 30m + 15m = 45m, 5 + 2 = 7 km
+      expect(summary1).toEqual(["45m, 7 km of Running"]);
 
       // Workout2 (middle): 2 exercises (Hook Training + Side Pressure)
       // Hook Training: 1 warmup + 1 regular = 1 regular set
@@ -170,6 +172,31 @@ describe("WorkoutLog.vue", () => {
 
       // Workout3 (oldest): 1 exercise (Wrist Curl), 2 regular sets
       expect(summary3).toEqual(["2 sets of Wrist Curl"]);
+    });
+  });
+
+  describe("Timed exercises", () => {
+    it("adds up clock style times and holds", async () => {
+      backend.seed({
+        workouts: [
+          {
+            name: "Mixed",
+            started: new Date("2024-02-01T10:00:00"),
+            exercises: [
+              { name: "Rowing Machine", type: "cardio", displayType: "time", sets: [{ time: "0:45" }, { time: "1:30" }] },
+              { name: "Plank", displayType: "time", sets: [{ time: "0:45" }, { time: "0:50" }] },
+              { name: "Bench Press", sets: [{ weight: 100, reps: 5 }] },
+            ],
+          },
+        ],
+      });
+      wrapper = createWrapper();
+      await flushPromises();
+      expect(wrapper.vm.getWorkoutSummary(wrapper.vm.workouts[0])).toEqual([
+        "2m 15s of Rowing Machine",
+        "1m 35s of Plank",
+        "1 sets of Bench Press",
+      ]);
     });
   });
 
@@ -375,6 +402,31 @@ describe("WorkoutLog.vue", () => {
       wrapper.vm.onScrollerUpdate(0, wrapper.vm.flattenedItems.length);
       await flushPromises();
       expect(requested.length).toBe(before);
+    });
+
+    it("follows every page of the rest of a month", async () => {
+      seedDays();
+      // Hand out the rest of the month two workouts at a time
+      server.use(
+        http.get(`${API}/api/workouts/summaries`, ({ request }) => {
+          const params = new URL(request.url).searchParams;
+          return HttpResponse.json(
+            workoutPage(backend.workouts, {
+              from: params.get("from"),
+              to: params.get("to"),
+              cursor: params.get("cursor"),
+              limit: params.get("from") ? 2 : Number(params.get("limit")),
+            }),
+          );
+        }),
+      );
+      wrapper = createWrapper();
+      await flushPromises();
+
+      const february = wrapper.vm.groupedWorkouts.find(
+        (g: { monthYear: string }) => g.monthYear === "February 2026",
+      );
+      expect(february.workouts).toHaveLength(28);
     });
 
     it("duplicates a listed workout from its full sets", async () => {

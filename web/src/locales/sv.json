@@ -31,6 +31,7 @@
     "noWorkouts": "Inga träningspass",
     "workoutCount": "{count} träningspass | {count} träningspass",
     "summary": {
+      "timed": "{amount} {exerciseName}",
       "noExercises": "Inga övningar",
       "singleExercise": "{totalSets} set av {exerciseName}",
       "multipleExercises": "{totalSets} set av {exerciseCount} övningar"
@@ -283,7 +284,8 @@
     "areYouSure": "Är du säker?",
     "duration": {
       "hours": "t",
-      "minutes": "m"
+      "minutes": "m",
+      "seconds": "s"
     },
     "close": "Stäng"
   },

@@ -108,8 +108,13 @@ type RepRecord struct {
 
 // Records returns the standing rep max records. With a year, only the rep
 // counts that had a record set that year, along with the other arm's record
-// for the same rep count, whenever that was set.
-func (s *Service) Records(ctx context.Context, year int) (Records, error) {
+// for the same rep count, whenever that was set. Years are calendar years in
+// loc.
+//
+// A set of both arms or of no arm counts for either arm, like the editor's arm
+// compatibility. An exercise done one arm at a time lists its records per
+// arm, the others one record per rep count.
+func (s *Service) Records(ctx context.Context, year int, loc *time.Location) (Records, error) {
 	rows, err := s.q.WeightedWorkingSets(ctx)
 	if err != nil {
 		return Records{}, err
@@ -134,25 +139,26 @@ func (s *Service) Records(ctx context.Context, year int) (Records, error) {
 		if row.ExerciseID != nil {
 			e.ExerciseID = row.ExerciseID
 		}
-		arm := workout.ArmKey(row.Arm)
-		if arm != "" {
+		if workout.ArmKey(row.Arm) != "" {
 			e.SingleArm = true
 		}
-		standing := e.standing[arm]
-		if standing == nil {
-			standing = map[int32]RepRecord{}
-			e.standing[arm] = standing
-		}
-		if !beats(standing, row.Weight, row.Reps) {
-			continue
-		}
-		for reps, held := range standing {
-			if reps < row.Reps && held.Weight <= row.Weight {
-				delete(standing, reps)
+		for _, arm := range workout.RecordArms(row.Arm) {
+			standing := e.standing[arm]
+			if standing == nil {
+				standing = map[int32]RepRecord{}
+				e.standing[arm] = standing
 			}
-		}
-		standing[row.Reps] = RepRecord{
-			Reps: row.Reps, Arm: arm, Weight: row.Weight, Date: row.Started, WorkoutID: row.WorkoutID,
+			if !beats(standing, row.Weight, row.Reps) {
+				continue
+			}
+			for reps, held := range standing {
+				if reps < row.Reps && held.Weight <= row.Weight {
+					delete(standing, reps)
+				}
+			}
+			standing[row.Reps] = RepRecord{
+				Reps: row.Reps, Arm: arm, Weight: row.Weight, Date: row.Started, WorkoutID: row.WorkoutID,
+			}
 		}
 	}
 
@@ -161,16 +167,20 @@ func (s *Service) Records(ctx context.Context, year int) (Records, error) {
 	for _, key := range order {
 		e := byKey[key]
 		var all []RepRecord
-		for _, standing := range e.standing {
+		for arm, standing := range e.standing {
+			// Per arm for one arm exercises, as a whole for the rest
+			if (arm != "") != e.SingleArm {
+				continue
+			}
 			for _, record := range standing {
 				all = append(all, record)
-				years[record.Date.UTC().Year()] = true
+				years[record.Date.In(loc).Year()] = true
 			}
 		}
 		if year != 0 {
 			setThatYear := map[int32]bool{}
 			for _, record := range all {
-				if record.Date.UTC().Year() == year {
+				if record.Date.In(loc).Year() == year {
 					setThatYear[record.Reps] = true
 				}
 			}
@@ -234,11 +244,20 @@ func registerHistory(reg *api.Registry, s *Service) {
 		Summary: "Rep max records",
 		Description: "Per exercise, rep count and arm, the heaviest weight done for that many reps or more, " +
 			"from working sets. With a year, only rep counts with a record set that year.",
-		Tags: []string{"exercises"},
+		Tags: []string{"exercises"}, Errors: []int{http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, in *struct {
-		Year int `query:"year" required:"false" minimum:"1900" maximum:"3000" doc:"Only records set this year (UTC)."`
+		Year int    `query:"year" required:"false" minimum:"1900" maximum:"3000" doc:"Only records set this calendar year, in tz."`
+		TZ   string `query:"tz" required:"false" maxLength:"64" doc:"The IANA time zone years are counted in, e.g. Europe/Stockholm. UTC when left out."`
 	}) (*struct{ Body Records }, error) {
-		records, err := s.Records(ctx, in.Year)
+		loc := time.UTC
+		if in.TZ != "" {
+			var err error
+			// Local would be the server's own zone, never the user's.
+			if loc, err = time.LoadLocation(in.TZ); err != nil || in.TZ == "Local" {
+				return nil, api.Errorf(http.StatusUnprocessableEntity, "invalid_time_zone", "%q is not an IANA time zone", in.TZ)
+			}
+		}
+		records, err := s.Records(ctx, in.Year, loc)
 		if err != nil {
 			return nil, err
 		}

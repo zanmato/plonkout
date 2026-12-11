@@ -27,7 +27,7 @@ import type {
 } from "@/api/gen/types.gen";
 import type { DateLike } from "@/types/domain";
 import { foodBackend, foodHandlers, type FoodBackendSeed } from "./foodBackend";
-import { exerciseHistory, records, workoutPage } from "./workoutViews";
+import { exerciseHistory, records, workoutPage, yearIn } from "./workoutViews";
 
 /** Origin the API is served from in tests. Node's fetch needs absolute URLs. */
 export const API = "http://localhost";
@@ -555,6 +555,7 @@ export const handlers: HttpHandler[] = [
       to: params.get("to"),
       cursor: params.get("cursor"),
       limit: limit === null ? undefined : Number(limit),
+      records: params.get("records") !== "false",
     });
     if (!page) return problem(422, "invalid_cursor", "the cursor is not one this list handed out");
     return HttpResponse.json(clone(page));
@@ -634,8 +635,15 @@ export const handlers: HttpHandler[] = [
   }),
 
   http.get(url("/exercises/records"), ({ request }) => {
-    const year = new URL(request.url).searchParams.get("year");
-    return HttpResponse.json(clone(records(state.workouts, year ? Number(year) : null)));
+    const params = new URL(request.url).searchParams;
+    const year = params.get("year");
+    const tz = params.get("tz") || "UTC";
+    try {
+      yearIn(now(), tz);
+    } catch {
+      return problem(422, "invalid_time_zone", `"${tz}" is not an IANA time zone`);
+    }
+    return HttpResponse.json(clone(records(state.workouts, year ? Number(year) : null, tz)));
   }),
 
   http.get(url("/exercises"), () =>

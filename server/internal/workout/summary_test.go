@@ -109,11 +109,17 @@ func TestWorkoutSummaries(t *testing.T) {
 	if *a.DurationSeconds != 2400 {
 		t.Fatalf("unexpected duration %d", *a.DurationSeconds)
 	}
-	if got := a.Exercises[0]; got.Sets != 2 || got.Volume != 1220 || *got.TopSets[0].Weight != 100 || !got.TopSets[0].Record || *got.Intensity != "heavy" {
-		t.Fatalf("warm ups do not count, and a first time is a record: %+v", got)
+	if got := a.Exercises[0]; got.Sets != 2 || got.Volume != 1220 || *got.TopSets[0].Weight != 100 || got.TopSets[0].Record || *got.Intensity != "heavy" {
+		t.Fatalf("warm ups do not count, and a first time is not a record: %+v", got)
 	}
-	if plank := a.Exercises[2].TopSets[0]; plank.Time != "1:10" || plank.Record {
-		t.Fatalf("the longest hold is the top set of a time exercise, and holds set no records: %+v", plank)
+	if plank := a.Exercises[2]; plank.TopSets[0].Time != "1:10" || plank.TopSets[0].Record || plank.TotalSeconds != 115 {
+		t.Fatalf("the longest hold is the top set of a time exercise, holds set no records, and add up: %+v", plank)
+	}
+
+	var plain workout.WorkoutPage
+	h.Expect(h.Do(http.MethodGet, "/workouts/summaries?records=false&limit=1", nil, u.Session), http.StatusOK).Decode(t, &plain)
+	if top := plain.Workouts[0].Exercises[0].TopSets[0]; *top.Weight != 102.5 || top.Record {
+		t.Fatalf("records=false still flagged a record: %+v", top)
 	}
 
 	var ranged workout.WorkoutPage
@@ -168,5 +174,55 @@ func TestAPIAnswersAreGzipped(t *testing.T) {
 	var workouts []workout.Workout
 	if err := json.NewDecoder(gz).Decode(&workouts); err != nil || len(workouts) != 5 {
 		t.Fatalf("decode the gzipped list: %v, %d workouts", err, len(workouts))
+	}
+}
+
+func TestTopSetRecordsCountBothArms(t *testing.T) {
+	h := apitest.New(t)
+	u := h.NewUser()
+	day := func(d int) time.Time { return time.Date(2026, 9, d, 17, 0, 0, 0, time.UTC) }
+	for i, sets := range [][]workout.WorkoutSet{
+		{armSet("both", 30, 5)},
+		{armSet("right", 28, 5)},
+		{armSet("right", 31, 5), armSet("left", 26, 5)},
+	} {
+		h.Expect(h.Do(http.MethodPost, "/workouts", workout.WorkoutInput{
+			Name: "Side", Started: day(1 + 7*i), Exercises: []workout.WorkoutExercise{pronation(sets...)},
+		}, u.Session), http.StatusCreated)
+	}
+
+	var page workout.WorkoutPage
+	h.Expect(h.Do(http.MethodGet, "/workouts/summaries", nil, u.Session), http.StatusOK).Decode(t, &page)
+	third, second, first := page.Workouts[0].Exercises[0], page.Workouts[1].Exercises[0], page.Workouts[2].Exercises[0]
+	if first.TopSets[0].Record {
+		t.Fatal("the first time is not a record")
+	}
+	if second.TopSets[0].Arm != "right" || second.TopSets[0].Record {
+		t.Fatalf("28 × 5 on the right does not beat 30 × 5 with both arms: %+v", second.TopSets)
+	}
+	// left 26 × 5 is under the 30 × 5 both arms did, right 31 × 5 beats it
+	if third.TopSets[0].Arm != "left" || third.TopSets[0].Record || !third.TopSets[1].Record {
+		t.Fatalf("unexpected record flags %+v", third.TopSets)
+	}
+}
+
+func TestCardioTotals(t *testing.T) {
+	h := apitest.New(t)
+	u := h.NewUser()
+	h.Expect(h.Do(http.MethodPost, "/workouts", workout.WorkoutInput{
+		Name: "Run", Started: time.Date(2026, 9, 1, 7, 0, 0, 0, time.UTC),
+		Exercises: []workout.WorkoutExercise{{
+			Name: "Running", Type: "cardio", DisplayType: "time",
+			Sets: []workout.WorkoutSet{
+				{Type: "warmup", Time: "5:00", Distance: ptr(0.8)},
+				{Type: "regular", Time: "30:00", Distance: ptr(5.0)},
+				{Type: "regular", Time: "15m", Distance: ptr(2.5)},
+			},
+		}},
+	}, u.Session), http.StatusCreated)
+	var page workout.WorkoutPage
+	h.Expect(h.Do(http.MethodGet, "/workouts/summaries", nil, u.Session), http.StatusOK).Decode(t, &page)
+	if run := page.Workouts[0].Exercises[0]; run.TotalSeconds != 2700 || run.TotalDistance != 7.5 || run.Sets != 2 {
+		t.Fatalf("expected 45 minutes and 7.5 over the working sets: %+v", run)
 	}
 }

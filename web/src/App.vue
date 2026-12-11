@@ -15,7 +15,12 @@
 
     <!-- Main content area -->
     <main class="flex-1 overflow-hidden bg-gray-100 dark:bg-zinc-800">
-      <router-view />
+      <!--
+        Keyed per page so moving between two pages of the same view, such as
+        a workout and a template in the editor, starts the view afresh
+        instead of reusing it with the old page's data. See nextViewKey.
+      -->
+      <router-view :key="viewKey" />
     </main>
 
     <!-- Toast notifications -->
@@ -54,6 +59,7 @@ import { useI18n } from "vue-i18n";
 import { useHead } from "@unhead/vue";
 import { useRegisterSW } from "virtual:pwa-register/vue";
 import { getLocalPref, type Theme } from "@/utils/localPrefs";
+import { nextViewKey, type KeyedRoute } from "@/utils/viewKey";
 import VoltToast from "@/volt/Toast.vue";
 
 const { t, locale } = useI18n();
@@ -145,6 +151,19 @@ const tabs = [
 ];
 
 const route = useRoute();
+
+const snapshot = (): KeyedRoute => ({ name: route.name, path: route.path, params: { ...route.params } });
+const viewKey = ref(route.path);
+let lastRoute = snapshot();
+// Synchronous, so the key changes in the same render as the route
+watch(
+  () => route.fullPath,
+  () => {
+    viewKey.value = nextViewKey(viewKey.value, lastRoute, route);
+    lastRoute = snapshot();
+  },
+  { flush: "sync" },
+);
 
 /**
  * Check if the current tab is active based on the current route

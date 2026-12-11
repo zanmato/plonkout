@@ -15,6 +15,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	// Records count years in the user's time zone, whatever the image ships.
+	_ "time/tzdata"
 
 	"github.com/zanmato/plonkout/server/internal/food/lmv"
 	"github.com/zanmato/plonkout/server/internal/maintenance"

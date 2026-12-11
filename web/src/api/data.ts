@@ -90,6 +90,8 @@ export interface SummaryQuery {
   to?: Date;
   cursor?: string;
   limit?: number;
+  /** false skips working out the record flags, which all come back false */
+  records?: boolean;
 }
 
 export interface SummaryPage {
@@ -107,6 +109,7 @@ export async function getWorkoutSummaries(query: SummaryQuery = {}): Promise<Sum
         ...(query.to ? { to: iso(query.to) } : {}),
         ...(query.cursor ? { cursor: query.cursor } : {}),
         ...(query.limit ? { limit: query.limit } : {}),
+        ...(query.records === false ? { records: false } : {}),
       },
     }),
   );
@@ -144,9 +147,13 @@ export async function getExerciseHistory(
   );
 }
 
-/** Standing rep max records, only those of a year when one is given. */
+/**
+ * Standing rep max records, only those of a year when one is given. Years
+ * are counted in the device's time zone.
+ */
 export async function getRecords(year?: number): Promise<Records> {
-  return unwrap(sdk.getRecords({ query: year ? { year } : {} }));
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return unwrap(sdk.getRecords({ query: { ...(year ? { year } : {}), ...(tz ? { tz } : {}) } }));
 }
 
 export async function getWorkout(id: Id): Promise<Workout | undefined> {

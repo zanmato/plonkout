@@ -974,6 +974,16 @@
             },
             "type": "array"
           },
+          "totalDistance": {
+            "description": "The distances of the working sets added up.",
+            "format": "double",
+            "type": "number"
+          },
+          "totalSeconds": {
+            "description": "The logged times of the working sets added up, in seconds.",
+            "format": "int64",
+            "type": "integer"
+          },
           "type": {
             "enum": [
               "strength",
@@ -996,6 +1006,8 @@
           "intensity",
           "sets",
           "volume",
+          "totalSeconds",
+          "totalDistance",
           "topSets"
         ],
         "type": "object"
@@ -3111,7 +3123,7 @@
             ]
           },
           "record": {
-            "description": "Heavier than every earlier working set of the exercise and arm with as many reps or more.",
+            "description": "Heavier than every earlier working set of the exercise and arm with as many reps or more. Never set on the first time, nor when records were not asked for.",
             "type": "boolean"
           },
           "reps": {
@@ -5613,16 +5625,27 @@
         "operationId": "get-records",
         "parameters": [
           {
-            "description": "Only records set this year (UTC).",
+            "description": "Only records set this calendar year, in tz.",
             "explode": false,
             "in": "query",
             "name": "year",
             "schema": {
-              "description": "Only records set this year (UTC).",
+              "description": "Only records set this calendar year, in tz.",
               "format": "int64",
               "maximum": 3000,
               "minimum": 1900,
               "type": "integer"
+            }
+          },
+          {
+            "description": "The IANA time zone years are counted in, e.g. Europe/Stockholm. UTC when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "tz",
+            "schema": {
+              "description": "The IANA time zone years are counted in, e.g. Europe/Stockholm. UTC when left out.",
+              "maxLength": 64,
+              "type": "string"
             }
           }
         ],
@@ -8880,6 +8903,17 @@
               "maximum": 500,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Whether to work out the record flags, true when left out. Pass false when they are not shown.",
+            "explode": false,
+            "in": "query",
+            "name": "records",
+            "schema": {
+              "default": true,
+              "description": "Whether to work out the record flags, true when left out. Pass false when they are not shown.",
+              "type": "boolean"
             }
           }
         ],

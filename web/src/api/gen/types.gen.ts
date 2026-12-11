@@ -323,6 +323,14 @@ export type ExerciseSummary = {
      * The best working set, one per arm on single arm exercises, left before right.
      */
     topSets: Array<TopSet>;
+    /**
+     * The distances of the working sets added up.
+     */
+    totalDistance: number;
+    /**
+     * The logged times of the working sets added up, in seconds.
+     */
+    totalSeconds: number;
     type: 'strength' | 'cardio';
     /**
      * Weight times reps over the working sets.
@@ -1009,7 +1017,7 @@ export type TopSet = {
     arm: '' | 'left' | 'right';
     distance: number | null;
     /**
-     * Heavier than every earlier working set of the exercise and arm with as many reps or more.
+     * Heavier than every earlier working set of the exercise and arm with as many reps or more. Never set on the first time, nor when records were not asked for.
      */
     record: boolean;
     reps: number | null;
@@ -2155,9 +2163,13 @@ export type GetRecordsData = {
     path?: never;
     query?: {
         /**
-         * Only records set this year (UTC).
+         * Only records set this calendar year, in tz.
          */
         year?: number;
+        /**
+         * The IANA time zone years are counted in, e.g. Europe/Stockholm. UTC when left out.
+         */
+        tz?: string;
     };
     url: '/api/exercises/records';
 };
@@ -3709,6 +3721,10 @@ export type ListWorkoutSummariesData = {
          * At most this many workouts, 30 when left out.
          */
         limit?: number;
+        /**
+         * Whether to work out the record flags, true when left out. Pass false when they are not shown.
+         */
+        records?: boolean;
     };
     url: '/api/workouts/summaries';
 };

@@ -201,6 +201,7 @@ import { getQueue } from "@/api/plans";
 import { usePlanSession } from "@/composables/usePlanSession";
 import { copyExercise } from "@/utils/copyExercise";
 import { useToast } from "@/composables/useToast";
+import { useUnits } from "@/composables/useUnits";
 import NeoButton from "@/components/NeoButton.vue";
 import NeoHeader from "@/components/NeoHeader.vue";
 import NeoPanel from "@/components/NeoPanel.vue";
@@ -236,6 +237,7 @@ const router = useRouter();
 const { t, d } = useI18n();
 const { showError } = useToast();
 const { start, starting } = usePlanSession();
+const { distanceUnit } = useUnits();
 
 // Set page title
 useHead({
@@ -338,12 +340,12 @@ async function loadPage() {
   if (nextCursor && last) {
     const started = new Date(last.started);
     const monthStart = new Date(started.getFullYear(), started.getMonth(), 1);
-    const rest = await getWorkoutSummaries({
-      cursor: nextCursor,
-      from: monthStart,
-      limit: 500,
-    });
-    loaded = [...loaded, ...rest.workouts];
+    let cursor: string | undefined = nextCursor;
+    while (cursor) {
+      const rest = await getWorkoutSummaries({ cursor, from: monthStart, limit: 500 });
+      loaded = [...loaded, ...rest.workouts];
+      cursor = rest.next;
+    }
     loadedFrom = monthStart;
   }
   workouts.value = [...workouts.value, ...loaded];
@@ -490,13 +492,39 @@ function getWorkoutSummary(workout: WorkoutSummary): string[] {
   const summaries = workout.exercises
     // Exercises with no working set logged are left out
     .filter((exercise) => exercise.sets > 0)
-    .map((exercise) =>
-      t("workout.summary.singleExercise", {
+    .map((exercise) => {
+      // Cardio and holds read as time spent, and distance covered when logged
+      const timed = exercise.type === "cardio" || exercise.displayType === "time";
+      if (timed && exercise.totalSeconds > 0) {
+        const amount = [
+          formatSeconds(exercise.totalSeconds),
+          ...(exercise.totalDistance > 0
+            ? [`${Math.round(exercise.totalDistance * 100) / 100} ${distanceUnit.value}`]
+            : []),
+        ].join(", ");
+        return t("workout.summary.timed", { amount, exerciseName: exercise.name });
+      }
+      return t("workout.summary.singleExercise", {
         totalSets: exercise.sets,
         exerciseName: exercise.name,
-      }),
-    );
+      });
+    });
   return summaries.length > 0 ? summaries : [t("workout.summary.noExercises")];
+}
+
+/**
+ * Seconds as "1h 30m", "45m", "1m 30s" or "45s"
+ */
+function formatSeconds(total: number): string {
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const parts: string[] = [];
+  if (hours > 0) parts.push(`${hours}${t("common.duration.hours")}`);
+  if (minutes > 0) parts.push(`${minutes}${t("common.duration.minutes")}`);
+  // Seconds only matter under ten minutes
+  if (seconds > 0 && total < 600) parts.push(`${seconds}${t("common.duration.seconds")}`);
+  return parts.join(" ") || `0${t("common.duration.seconds")}`;
 }
 
 /**

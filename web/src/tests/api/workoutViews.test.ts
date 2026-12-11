@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   getAllWorkoutSummaries,
   getExerciseHistory,
@@ -10,6 +10,8 @@ import { backend, type SetSeed } from "../mocks/backend";
 // The same cases as the server's tests, so the fake keeps to its contract
 
 const set = (weight: number, reps: number, arm: SetSeed["arm"] = ""): SetSeed => ({ weight, reps, arm });
+const rows = (records: { reps: number; arm: string; weight: number; date: string }[]) =>
+  records.map((r) => [r.reps, r.arm, r.weight, new Date(r.date).getUTCFullYear()]);
 const day = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d, 17));
 
 describe("workout summaries", () => {
@@ -90,8 +92,6 @@ describe("records and history", () => {
     });
   };
 
-  const rows = (records: { reps: number; arm: string; weight: number; date: string }[]) =>
-    records.map((r) => [r.reps, r.arm, r.weight, new Date(r.date).getUTCFullYear()]);
 
   it("keeps the standing rep maxes per arm", async () => {
     seed();
@@ -124,5 +124,74 @@ describe("records and history", () => {
     expect(curl!.name).toBe("pronation curl");
     expect(curl!.entries).toHaveLength(2);
     expect(nothing!.entries).toEqual([]);
+  });
+});
+
+describe("record rules", () => {
+  it("counts sets of both arms for either arm and never stars a first time", async () => {
+    backend.seed({
+      workouts: [
+        { started: day(2026, 1, 5), exercises: [{ name: "Side Pressure", singleArm: true, sets: [set(30, 5, "both")] }] },
+        { started: day(2026, 1, 12), exercises: [{ name: "Side Pressure", singleArm: true, sets: [set(28, 5, "right")] }] },
+        { started: day(2026, 1, 19), exercises: [{ name: "Side Pressure", singleArm: true, sets: [set(31, 5, "right"), set(26, 5, "left")] }] },
+      ],
+    });
+    const [third, second, first] = (await getWorkoutSummaries()).workouts.map((w) => w.exercises[0]!.topSets);
+    expect(first!.map((t) => t.record)).toEqual([false]);
+    expect(second!.map((t) => [t.arm, t.record])).toEqual([["right", false]]);
+    expect(third!.map((t) => [t.arm, t.record])).toEqual([
+      ["left", false],
+      ["right", true],
+    ]);
+
+    const side = (await getRecords()).exercises[0]!;
+    expect(side.singleArm).toBe(true);
+    expect(rows(side.records)).toEqual([
+      [5, "left", 30, 2026],
+      [5, "right", 31, 2026],
+    ]);
+
+    const plain = await getWorkoutSummaries({ records: false });
+    expect(plain.workouts[0]!.exercises[0]!.topSets.some((t) => t.record)).toBe(false);
+  });
+
+  it("adds up times and distances", async () => {
+    backend.seed({
+      workouts: [
+        {
+          started: day(2026, 1, 5),
+          exercises: [
+            {
+              name: "Running",
+              type: "cardio",
+              displayType: "time",
+              sets: [{ type: "warmup", time: "5:00", distance: 0.8 }, { time: "30:00", distance: 5 }, { time: "15m", distance: 2.5 }],
+            },
+          ],
+        },
+      ],
+    });
+    const run = (await getWorkoutSummaries()).workouts[0]!.exercises[0]!;
+    expect(run).toMatchObject({ sets: 2, totalSeconds: 2700, totalDistance: 7.5 });
+  });
+});
+
+describe("record years", () => {
+  it("counts years in the device's time zone", async () => {
+    backend.seed({
+      workouts: [
+        { started: new Date(Date.UTC(2025, 11, 31, 23, 30)), exercises: [{ name: "Bench Press", sets: [set(100, 5)] }] },
+      ],
+    });
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...new Intl.DateTimeFormat().resolvedOptions(),
+      timeZone: "Europe/Stockholm",
+    });
+    try {
+      expect((await getRecords()).years).toEqual([2026]);
+      expect((await getRecords(2026)).exercises).toHaveLength(1);
+    } finally {
+      zone.mockRestore();
+    }
   });
 });

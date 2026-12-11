@@ -154,3 +154,41 @@ func TestExerciseHistory(t *testing.T) {
 
 	h.Expect(h.Do(http.MethodGet, "/exercises/history", nil, u.Session), http.StatusUnprocessableEntity)
 }
+
+func TestRecordsCountBothArmsForEach(t *testing.T) {
+	h := apitest.New(t)
+	u := h.NewUser()
+	logLifts(t, h, u, date(2026, 1, 5), "Side Pressure", lift{arm: "both", weight: 30, reps: 5})
+	logLifts(t, h, u, date(2026, 1, 12), "Side Pressure", lift{arm: "right", weight: 28, reps: 5})
+
+	var all exercise.Records
+	h.Expect(h.Do(http.MethodGet, "/exercises/records", nil, u.Session), http.StatusOK).Decode(t, &all)
+	side := all.Exercises[0]
+	if want := []row{{5, "left", 30, 2026}, {5, "right", 30, 2026}}; !side.SingleArm || !equalRows(rows(side), want) {
+		t.Fatalf("side pressure records %+v, want %+v", rows(side), want)
+	}
+}
+
+func TestRecordYearsInTheUsersTimeZone(t *testing.T) {
+	h := apitest.New(t)
+	u := h.NewUser()
+	// New Year's Eve in UTC, already 2026 in Stockholm
+	logLifts(t, h, u, time.Date(2025, 12, 31, 23, 30, 0, 0, time.UTC), "Bench Press", lift{weight: 100, reps: 5})
+
+	var utc, stockholm exercise.Records
+	h.Expect(h.Do(http.MethodGet, "/exercises/records?year=2025", nil, u.Session), http.StatusOK).Decode(t, &utc)
+	h.Expect(h.Do(http.MethodGet, "/exercises/records?year=2026&tz=Europe/Stockholm", nil, u.Session), http.StatusOK).
+		Decode(t, &stockholm)
+	if len(utc.Exercises) != 1 || utc.Years[0] != 2025 {
+		t.Fatalf("unexpected UTC records %+v", utc)
+	}
+	if len(stockholm.Exercises) != 1 || stockholm.Years[0] != 2026 {
+		t.Fatalf("unexpected Stockholm records %+v", stockholm)
+	}
+	for _, tz := range []string{"Mars/Olympus", "Local"} {
+		r := h.Expect(h.Do(http.MethodGet, "/exercises/records?tz="+tz, nil, u.Session), http.StatusUnprocessableEntity)
+		if r.Code(t) != "invalid_time_zone" {
+			t.Fatalf("unexpected problem %s", r.Body)
+		}
+	}
+}

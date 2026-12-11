@@ -31,6 +31,7 @@
     "noWorkouts": "No Workouts",
     "workoutCount": "{count} workout | {count} workouts",
     "summary": {
+      "timed": "{amount} of {exerciseName}",
       "noExercises": "No exercises",
       "singleExercise": "{totalSets} sets of {exerciseName}",
       "multipleExercises": "{totalSets} sets of {exerciseCount} exercises"
@@ -288,7 +289,8 @@
     "areYouSure": "Are you sure?",
     "duration": {
       "hours": "h",
-      "minutes": "m"
+      "minutes": "m",
+      "seconds": "s"
     },
     "close": "Close"
   },

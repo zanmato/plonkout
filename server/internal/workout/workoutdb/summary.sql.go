@@ -76,7 +76,7 @@ func (q *Queries) ListWorkoutPage(ctx context.Context, arg ListWorkoutPageParams
 const recordSets = `-- name: RecordSets :many
 SELECT i::int AS idx
 FROM generate_subscripts($1::text[], 1) AS i
-WHERE NOT EXISTS (
+WHERE EXISTS (
   SELECT 1
   FROM workout_sets ws
   JOIN workout_exercises we ON we.id = ws.workout_exercise_id
@@ -84,7 +84,17 @@ WHERE NOT EXISTS (
   WHERE lower(we.name) = ($1::text[])[i]
     AND w.started < ($2::timestamptz[])[i]
     AND ws.type <> 'warmup'
-    AND (CASE WHEN ws.arm IN ('left', 'right') THEN ws.arm ELSE '' END) = ($3::text[])[i]
+    AND ws.weight > 0 AND ws.reps > 0
+    AND (ws.arm IN ('', 'both') OR ws.arm = ($3::text[])[i])
+) AND NOT EXISTS (
+  SELECT 1
+  FROM workout_sets ws
+  JOIN workout_exercises we ON we.id = ws.workout_exercise_id
+  JOIN workouts w ON w.id = we.workout_id
+  WHERE lower(we.name) = ($1::text[])[i]
+    AND w.started < ($2::timestamptz[])[i]
+    AND ws.type <> 'warmup'
+    AND (ws.arm IN ('', 'both') OR ws.arm = ($3::text[])[i])
     AND ws.reps >= ($4::int[])[i]
     AND ws.weight >= ($5::float8[])[i]
 )
@@ -99,9 +109,11 @@ type RecordSetsParams struct {
 }
 
 // The candidates that beat every earlier working set of the same exercise and
-// arm done for as many reps or more. Arms are left, right or empty for the rest.
-// The arrays are parallel, one candidate per index. Answers with the 1 based
-// indexes of the candidates that are records.
+// arm done for as many reps or more. A candidate's arm is left, right or
+// empty. Sets of both arms or of no arm count for every arm, like the editor's
+// arm compatibility. A first time is not a record, so there must be an earlier
+// set for that arm at all. The arrays are parallel, one candidate per index.
+// Answers with the 1 based indexes of the candidates that are records.
 func (q *Queries) RecordSets(ctx context.Context, arg RecordSetsParams) ([]int32, error) {
 	rows, err := q.db.Query(ctx, recordSets,
 		arg.Names,

@@ -4,9 +4,15 @@ import Statistics from "@/views/Statistics.vue";
 import { server } from "../helpers/msw";
 import { backend } from "../mocks/backend";
 
+// Keeps what each chart was made with
+const configs = vi.hoisted(() => [] as { type: string; data: { labels: string[]; datasets: { data: number[] }[] } }[]);
+
 vi.mock("chart.js", () => {
   class Chart {
     static register() {}
+    constructor(_canvas: unknown, config: (typeof configs)[number]) {
+      configs.push(config);
+    }
     destroy() {}
   }
   return { Chart, registerables: [] };
@@ -17,11 +23,12 @@ describe("Statistics.vue", () => {
   let wrapper: VueWrapper<any>;
   let requested: string[];
   const record = ({ request }: { request: Request }) => {
-    requested.push(new URL(request.url).pathname);
+    requested.push(new URL(request.url).pathname + new URL(request.url).search);
   };
 
   beforeEach(() => {
     requested = [];
+    configs.length = 0;
     server.events.on("request:start", record);
   });
 
@@ -56,7 +63,24 @@ describe("Statistics.vue", () => {
     expect(wrapper.vm.uniqueExercises).toBe(2);
     expect(wrapper.vm.averageWorkoutTime).toBe("45m");
     expect(wrapper.vm.topExercises[0]).toEqual({ name: "Bench Press", muscleGroup: "Chest", count: 2 });
-    expect(requested).toContain("/api/workouts/summaries");
-    expect(requested).not.toContain("/api/workouts");
+    // Statistics shows no stars, so it asks for no record flags
+    expect(requested.filter((path) => path.startsWith("/api/workouts"))).toEqual([
+      "/api/workouts/summaries?limit=500&records=false",
+    ]);
+  });
+
+  it("charts the durations of the 10 newest workouts, oldest first", async () => {
+    backend.seed({
+      workouts: Array.from({ length: 12 }, (_, i) => ({
+        started: new Date(Date.UTC(2026, 0, 1 + i, 17)),
+        // Workout i lasts i + 1 minutes
+        ended: new Date(Date.UTC(2026, 0, 1 + i, 17, i + 1)),
+      })),
+    });
+    wrapper = mount(Statistics);
+    await flushPromises();
+
+    const durations = configs.findLast((c) => c.type === "line")!.data.datasets[0]!.data;
+    expect(durations).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   });
 });

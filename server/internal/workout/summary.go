@@ -37,7 +37,11 @@ type ExerciseSummary struct {
 	Intensity   *string    `json:"intensity" enum:"heavy,light"`
 	Sets        int        `json:"sets" doc:"Working sets with something logged. Warm ups and empty sets are left out."`
 	Volume      float64    `json:"volume" doc:"Weight times reps over the working sets."`
-	TopSets     []TopSet   `json:"topSets" doc:"The best working set, one per arm on single arm exercises, left before right."`
+	// TotalSeconds and TotalDistance add up the working sets, for cardio
+	// and holds.
+	TotalSeconds  int64    `json:"totalSeconds" doc:"The logged times of the working sets added up, in seconds."`
+	TotalDistance float64  `json:"totalDistance" doc:"The distances of the working sets added up."`
+	TopSets       []TopSet `json:"topSets" doc:"The best working set, one per arm on single arm exercises, left before right."`
 }
 
 // TopSet is the best working set of an exercise in a workout. For reps it is
@@ -50,8 +54,9 @@ type TopSet struct {
 	Time     string   `json:"time"`
 	Distance *float64 `json:"distance"`
 	// Record is set when the set beat the best weight ever done for as many
-	// reps or more on this exercise and arm, before the workout.
-	Record bool `json:"record" doc:"Heavier than every earlier working set of the exercise and arm with as many reps or more."`
+	// reps or more on this exercise and arm, before the workout. The first
+	// time an exercise is done on an arm is not a record.
+	Record bool `json:"record" doc:"Heavier than every earlier working set of the exercise and arm with as many reps or more. Never set on the first time, nor when records were not asked for."`
 }
 
 // WorkoutPage is one page of the light workout list.
@@ -65,6 +70,9 @@ type PageFilter struct {
 	From, To *time.Time
 	Cursor   string
 	Limit    int32
+	// SkipRecords leaves every record flag false, for callers that do not
+	// show them, since checking them is the costly part.
+	SkipRecords bool
 }
 
 // Summaries returns a page of workouts, newest first, with a summary of
@@ -133,15 +141,19 @@ func (s *Service) Summaries(ctx context.Context, f PageFilter) (WorkoutPage, err
 		summary := summarize(row, sets[row.ID])
 		list := exercises[row.WorkoutID]
 		for i, top := range summary.TopSets {
-			if top.Weight == nil || top.Reps == nil || *top.Weight <= 0 || *top.Reps <= 0 {
+			if f.SkipRecords || top.Weight == nil || top.Reps == nil || *top.Weight <= 0 || *top.Reps <= 0 {
 				continue
 			}
-			candidates = append(candidates, ref{workout: row.WorkoutID, exercise: len(list), top: i})
-			check.Names = append(check.Names, strings.ToLower(row.Name))
-			check.Arms = append(check.Arms, top.Arm)
-			check.Weights = append(check.Weights, *top.Weight)
-			check.Reps = append(check.Reps, *top.Reps)
-			check.Started = append(check.Started, started[row.WorkoutID])
+			// A set of both arms or no arm is a record when it is one for
+			// any arm it counts for.
+			for _, arm := range RecordArms(top.Arm) {
+				candidates = append(candidates, ref{workout: row.WorkoutID, exercise: len(list), top: i})
+				check.Names = append(check.Names, strings.ToLower(row.Name))
+				check.Arms = append(check.Arms, arm)
+				check.Weights = append(check.Weights, *top.Weight)
+				check.Reps = append(check.Reps, *top.Reps)
+				check.Started = append(check.Started, started[row.WorkoutID])
+			}
 		}
 		exercises[row.WorkoutID] = append(list, summary)
 	}
@@ -186,6 +198,8 @@ func summarize(row workoutdb.WorkoutExercise, sets []workoutdb.WorkoutSet) Exerc
 		}
 		out.Sets++
 		out.Volume += value(set.Weight) * float64(int32Value(set.Reps))
+		out.TotalSeconds += int64(Seconds(set.Time))
+		out.TotalDistance += value(set.Distance)
 		arm := ArmKey(set.Arm)
 		if current, ok := best[arm]; !ok || better(row, set, current) {
 			best[arm] = set
@@ -203,13 +217,23 @@ func summarize(row workoutdb.WorkoutExercise, sets []workoutdb.WorkoutSet) Exerc
 	return out
 }
 
-// ArmKey is the arm a set counts for in records: left or right, or empty for
-// sets of both arms or of no arm in particular.
+// ArmKey groups sets for their top set: left or right, or empty for sets of
+// both arms or of no arm in particular.
 func ArmKey(arm string) string {
 	if arm == "left" || arm == "right" {
 		return arm
 	}
 	return ""
+}
+
+// RecordArms are the arms a set counts for in records. Like the editor's arm
+// compatibility, a set of both arms or of no arm counts for either arm, and
+// for the exercise as a whole.
+func RecordArms(arm string) []string {
+	if arm == "left" || arm == "right" {
+		return []string{arm}
+	}
+	return []string{"", "left", "right"}
 }
 
 func logged(set workoutdb.WorkoutSet) bool {

@@ -113,19 +113,67 @@ func TestGzipAcceptsWildcard(t *testing.T) {
 	}
 }
 
-func TestGzipFlushesStreamedWrites(t *testing.T) {
-	flushed := make(chan string, 1)
+func TestGzipLeavesShortBodiesOfUnknownLengthAlone(t *testing.T) {
+	// No Content-Length, written in two pieces that stay under the threshold
 	h := Gzip(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"first":true}`)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":`)
+		_, _ = io.WriteString(w, `"abc"}`)
+	}))
+	res := serve(t, h, "gzip")
+	if res.StatusCode != http.StatusCreated || res.Header.Get("Content-Encoding") != "" {
+		t.Fatalf("a short body was compressed: %d %q", res.StatusCode, res.Header.Get("Content-Encoding"))
+	}
+	if got := body(t, res); got != `{"id":"abc"}` {
+		t.Fatalf("the body changed to %q", got)
+	}
+
+	// Small writes that add up past the threshold are compressed
+	big := Gzip(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		for range 200 {
+			_, _ = io.WriteString(w, `"plonk",`)
+		}
+	}))
+	res = serve(t, big, "gzip")
+	if res.Header.Get("Content-Encoding") != "gzip" || body(t, res) != strings.Repeat(`"plonk",`, 200) {
+		t.Fatal("a long body written in pieces was not compressed whole")
+	}
+}
+
+func TestGzipFlushesStreamedWrites(t *testing.T) {
+	first := strings.Repeat("a", 600)
+	h := Gzip(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, first)
 		if err := http.NewResponseController(w).Flush(); err != nil {
 			t.Errorf("flush: %v", err)
 		}
-		flushed <- "done"
+		_, _ = io.WriteString(w, "b")
 	}))
 	res := serve(t, h, "gzip")
-	<-flushed
-	if res.Header.Get("Content-Encoding") != "gzip" || body(t, res) != `{"first":true}` {
+	if res.Header.Get("Content-Encoding") != "gzip" || body(t, res) != first+"b" {
 		t.Fatal("a flushed response did not come through compressed")
+	}
+}
+
+func TestGzipFlushBeforeTheBodySendsItPlain(t *testing.T) {
+	big := strings.Repeat("x", 4096)
+	h := Gzip(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Errorf("flush: %v", err)
+		}
+		_, _ = io.WriteString(w, big)
+	}))
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	h.ServeHTTP(rec, req)
+	// The headers went out with the flush, so the body must match them
+	if rec.Result().Header.Get("Content-Encoding") != "" || rec.Body.String() != big {
+		t.Fatalf("a body flushed before its first write came out as %q with encoding %q",
+			rec.Body.String()[:10], rec.Header().Get("Content-Encoding"))
 	}
 }
