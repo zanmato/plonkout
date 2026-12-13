@@ -92,6 +92,7 @@ export type QueueEntry = api.QueueEntry;
 
 /** What a session planned against what its workout logged. */
 export type Comparison = api.Comparison;
+export type ActualSet = api.ActualSet;
 
 /** A calendar day of the food diary, the user's own, e.g. 2026-10-02. */
 export type DayKey = string;

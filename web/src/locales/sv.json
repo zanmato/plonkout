@@ -394,7 +394,31 @@
       "best1RM": "Bästa uppsk. 1RM",
       "loadError": "Kunde inte ladda jämförelsen"
     },
-    "openNext": "{session} i {plan}, öppna planen"
+    "openNext": "{session} i {plan}, öppna planen",
+    "views": {
+      "sessions": "Pass",
+      "progress": "Utveckling"
+    },
+    "progress": {
+      "empty": "Utvecklingen visas här när programmet har övningar med en vikt.",
+      "previous": "Föregående övning",
+      "next": "Nästa övning",
+      "position": "{at} av {count}",
+      "chart": "{exercise}: planerad vikt per pass och bästa set",
+      "planned": "Planerat",
+      "best": "Bästa set",
+      "met": "Nått",
+      "short": "Under",
+      "session": "Pass",
+      "result": "Resultat",
+      "state": {
+        "met": "Nått",
+        "short": "Under planen",
+        "skipped": "Överhoppat",
+        "next": "Nästa pass",
+        "planned": "Planerat"
+      }
+    }
   },
   "oauth": {
     "title": "Anslut en app",

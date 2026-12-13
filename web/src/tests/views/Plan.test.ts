@@ -297,6 +297,51 @@ describe("Plan.vue", () => {
     expect(mockPush).toHaveBeenCalledWith({ name: "workout-edit", params: { id: workout!.id } });
   });
 
+  it("shows how each exercise went against the plan, one at a time", async () => {
+    const plan = peakBlock();
+    plan.sessions![0]!.status = "completed";
+    plan.sessions![0]!.completedAt = "2026-09-20T10:00:00Z";
+    backend.seed({ plans: [plan] });
+    backend.seed({
+      workouts: [
+        {
+          ended: "2026-09-20T10:00:00Z",
+          plannedSessionId: IDS.a,
+          exercises: [
+            {
+              name: "Table Pull",
+              singleArm: true,
+              plannedExerciseId: IDS.pull,
+              sets: [
+                { targetId: IDS.top, targetSeq: 1, arm: "right", weight: 145, reps: 5 },
+                { targetId: IDS.top, targetSeq: 1, arm: "left", weight: 120, reps: 5 },
+                { targetId: IDS.backOff, targetSeq: 1, arm: "right", weight: 130, reps: 5 },
+                { targetId: IDS.backOff, targetSeq: 1, arm: "left", weight: 107.5, reps: 5 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    await createWrapper();
+
+    await byTestId("plan-view-progress").trigger("click");
+    expect(byTestId("next-up").exists()).toBe(false);
+    expect(byTestId("progress-exercise").text()).toBe("Table Pull");
+    // One back-off set of three, so the session fell short
+    const rows = wrapper.findAll('[data-testid="progress-row"]');
+    const cells = (row: (typeof rows)[number]) => row.findAll("td").map((cell) => cell.text());
+    expect(rows.map(cells)).toEqual([["W3A", "145 kg", "145 kg × 5", "error"]]);
+    expect(wrapper.findAll('[data-testid="progress-dot"]')).toHaveLength(1);
+
+    // Pronation is next in W3 B and W4 A
+    await byTestId("progress-next").trigger("click");
+    expect(byTestId("progress-exercise").text()).toBe("Pronation");
+    expect(wrapper.findAll('[data-testid="progress-row"]').map(cells)).toEqual([["W3B", "20 kg", "Next up", "schedule"]]);
+    await byTestId("progress-next").trigger("click");
+    expect(byTestId("progress-exercise").text()).toBe("Table Pull");
+  });
+
   it("colors the chip green when every target was met", async () => {
     const plan = peakBlock();
     plan.sessions![1]!.status = "completed";

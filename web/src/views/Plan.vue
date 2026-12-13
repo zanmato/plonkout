@@ -65,226 +65,249 @@
           </p>
         </div>
 
-        <!-- Next up -->
-        <NeoPanel v-if="nextUp" data-testid="next-up">
-          <div class="flex items-center justify-between gap-3 min-h-6">
-            <span class="text-xs font-bold text-purple-700 dark:text-purple-300">
-              {{ t("plan.nextUp") }}
-            </span>
-            <NeoBadge v-if="nextUp.status === 'in_progress'" tone="accent">
-              {{ t("plan.inProgress") }}
-            </NeoBadge>
-          </div>
-          <h3 class="mt-2 text-2xl font-bold text-black dark:text-white break-words">
-            {{ nextUp.label }}
-          </h3>
-          <!-- Intensity sits with the week and day, so a long name cannot push it around -->
-          <div
-            v-if="nextUp.intensity || sessionMeta(nextUp)"
-            class="mt-1 flex items-center gap-2 flex-wrap text-sm text-black dark:text-white"
-            data-testid="session-sub"
+        <!-- The sessions to do, or how each exercise went against the plan -->
+        <div class="grid grid-cols-2 gap-2" role="tablist">
+          <NeoButton
+            v-for="option in VIEWS"
+            :key="option"
+            :variant="view === option ? 'primary' : 'secondary'"
+            role="tab"
+            :aria-selected="view === option"
+            :data-testid="`plan-view-${option}`"
+            @click="view = option"
           >
-            <NeoBadge
-              v-if="nextUp.intensity"
-              :tone="nextUp.intensity"
-              :labels="intensityLabels"
-              :shown="t(`exercise.intensity.${nextUp.intensity}`)"
-            />
-            <span v-if="sessionMeta(nextUp)" class="opacity-70">{{ sessionMeta(nextUp) }}</span>
-          </div>
-          <p
-            v-if="nextUp.notes"
-            class="mt-2 text-sm text-black dark:text-white whitespace-pre-line"
-          >
-            {{ nextUp.notes }}
-          </p>
+            {{ t(`plan.views.${option}`) }}
+          </NeoButton>
+        </div>
 
-          <PlannedExerciseList
-            :exercises="nextUp.exercises"
-            :weight-unit="weightUnit"
-            class="mt-4"
-          />
+        <PlanProgress
+          v-if="view === 'progress'"
+          :sessions="detail?.sessions ?? []"
+          :weight-unit="weightUnit"
+        />
 
-          <!-- Keyed, so the next session does not open with the skip form -->
-          <SessionActions
-            :key="nextUp.id"
-            :status="nextUp.status"
-            :busy="busy"
-            class="mt-5"
-            @start="start(nextUp.id)"
-            @skip="skip(nextUp, $event)"
-          />
-        </NeoPanel>
-
-        <NeoPanel
-          v-else
-          class="text-center text-black dark:text-white"
-          data-testid="plan-finished"
-        >
-          <span class="material-icons text-4xl!">emoji_events</span>
-          <div class="font-bold mt-2">{{ t("plan.allDone") }}</div>
-        </NeoPanel>
-
-        <!-- Coming up -->
-        <section v-if="comingUp.length" class="space-y-3">
-          <h3 class="text-lg font-bold text-black dark:text-white">
-            {{ t("plan.comingUp") }}
-          </h3>
-          <div
-            v-for="session in comingUp"
-            :key="session.id"
-            class="bg-white border-3 border-nb-border rounded-xl shadow-brutal-sm dark:bg-zinc-700 dark:text-white"
-            data-testid="coming-up"
-          >
-            <button
-              type="button"
-              class="w-full flex items-center justify-between gap-3 p-4 text-left"
-              :aria-expanded="expanded.has(session.id)"
-              @click="toggle(session.id)"
-            >
-              <div class="min-w-0">
-                <div class="font-bold text-black dark:text-white break-words">
-                  {{ session.label }}
-                </div>
-                <div class="mt-0.5 flex items-center gap-2 flex-wrap text-xs text-black dark:text-white" data-testid="session-sub">
-                  <NeoBadge
-                    v-if="session.intensity"
-                    :tone="session.intensity"
-                    :labels="intensityLabels"
-                    :shown="t(`exercise.intensity.${session.intensity}`)"
-                  />
-                  <span class="opacity-70">{{
-                    [
-                      sessionMeta(session),
-                      t(
-                        "plan.exerciseCount",
-                        { count: session.exercises.length },
-                        session.exercises.length,
-                      ),
-                    ]
-                      .filter(Boolean)
-                      .join(", ")
-                  }}</span>
-                </div>
-              </div>
-              <span
-                class="material-icons text-black dark:text-white transition-transform duration-200"
-                :class="{ 'rotate-180': expanded.has(session.id) }"
-              >
-                expand_more
+        <template v-else>
+          <!-- Next up -->
+          <NeoPanel v-if="nextUp" data-testid="next-up">
+            <div class="flex items-center justify-between gap-3 min-h-6">
+              <span class="text-xs font-bold text-purple-700 dark:text-purple-300">
+                {{ t("plan.nextUp") }}
               </span>
-            </button>
-            <div v-if="expanded.has(session.id)" class="px-4 pb-4">
-              <p
-                v-if="session.notes"
-                class="mb-3 text-sm text-black dark:text-white whitespace-pre-line"
-              >
-                {{ session.notes }}
-              </p>
-              <PlannedExerciseList
-                :exercises="session.exercises"
-                :weight-unit="weightUnit"
-              />
-              <SessionActions
-                :status="session.status"
-                :busy="busy"
-                class="mt-4"
-                @start="start(session.id)"
-                @skip="skip(session, $event)"
-              />
+              <NeoBadge v-if="nextUp.status === 'in_progress'" tone="accent">
+                {{ t("plan.inProgress") }}
+              </NeoBadge>
             </div>
-          </div>
-        </section>
-
-        <!-- Done, completed and skipped sessions -->
-        <section v-if="done.length" class="space-y-3">
-          <button
-            type="button"
-            class="w-full flex justify-between items-center bg-nb-overlay p-4 border-3 border-nb-border rounded-xl shadow-brutal dark:bg-zinc-600"
-            :aria-expanded="showDone"
-            data-testid="done-toggle"
-            @click="showDone = !showDone"
-          >
-            <span class="text-base font-bold text-black dark:text-white">
-              {{ t("plan.done") }}
-            </span>
-            <span class="flex items-center gap-2">
-              <NeoBadge tone="accent">{{ done.length }}</NeoBadge>
-              <span
-                class="material-icons text-black dark:text-white transition-transform duration-200"
-                :class="{ 'rotate-180': showDone }"
-              >
-                expand_more
-              </span>
-            </span>
-          </button>
-
-          <template v-if="showDone">
+            <h3 class="mt-2 text-2xl font-bold text-black dark:text-white break-words">
+              {{ nextUp.label }}
+            </h3>
+            <!-- Intensity sits with the week and day, so a long name cannot push it around -->
             <div
-              v-for="session in done"
-              :key="session.id"
-              class="bg-white border-3 border-nb-border rounded-xl shadow-brutal-sm p-4 dark:bg-zinc-700 dark:text-white"
-              :class="{ 'cursor-pointer': session.workoutId }"
-              data-testid="done-session"
-              @click="openWorkout(session)"
+              v-if="nextUp.intensity || sessionMeta(nextUp)"
+              class="mt-1 flex items-center gap-2 flex-wrap text-sm text-black dark:text-white"
+              data-testid="session-sub"
             >
-              <div class="flex items-center justify-between gap-3">
+              <NeoBadge
+                v-if="nextUp.intensity"
+                :tone="nextUp.intensity"
+                :labels="intensityLabels"
+                :shown="t(`exercise.intensity.${nextUp.intensity}`)"
+              />
+              <span v-if="sessionMeta(nextUp)" class="opacity-70">{{ sessionMeta(nextUp) }}</span>
+            </div>
+            <p
+              v-if="nextUp.notes"
+              class="mt-2 text-sm text-black dark:text-white whitespace-pre-line"
+            >
+              {{ nextUp.notes }}
+            </p>
+
+            <PlannedExerciseList
+              :exercises="nextUp.exercises"
+              :weight-unit="weightUnit"
+              class="mt-4"
+            />
+
+            <!-- Keyed, so the next session does not open with the skip form -->
+            <SessionActions
+              :key="nextUp.id"
+              :status="nextUp.status"
+              :busy="busy"
+              class="mt-5"
+              @start="start(nextUp.id)"
+              @skip="skip(nextUp, $event)"
+            />
+          </NeoPanel>
+
+          <NeoPanel
+            v-else
+            class="text-center text-black dark:text-white"
+            data-testid="plan-finished"
+          >
+            <span class="material-icons text-4xl!">emoji_events</span>
+            <div class="font-bold mt-2">{{ t("plan.allDone") }}</div>
+          </NeoPanel>
+
+          <!-- Coming up -->
+          <section v-if="comingUp.length" class="space-y-3">
+            <h3 class="text-lg font-bold text-black dark:text-white">
+              {{ t("plan.comingUp") }}
+            </h3>
+            <div
+              v-for="session in comingUp"
+              :key="session.id"
+              class="bg-white border-3 border-nb-border rounded-xl shadow-brutal-sm dark:bg-zinc-700 dark:text-white"
+              data-testid="coming-up"
+            >
+              <button
+                type="button"
+                class="w-full flex items-center justify-between gap-3 p-4 text-left"
+                :aria-expanded="expanded.has(session.id)"
+                @click="toggle(session.id)"
+              >
                 <div class="min-w-0">
-                  <div class="font-bold text-black dark:text-white">
+                  <div class="font-bold text-black dark:text-white break-words">
                     {{ session.label }}
                   </div>
-                  <div class="text-xs text-black dark:text-white opacity-70">
-                    {{
+                  <div class="mt-0.5 flex items-center gap-2 flex-wrap text-xs text-black dark:text-white" data-testid="session-sub">
+                    <NeoBadge
+                      v-if="session.intensity"
+                      :tone="session.intensity"
+                      :labels="intensityLabels"
+                      :shown="t(`exercise.intensity.${session.intensity}`)"
+                    />
+                    <span class="opacity-70">{{
                       [
                         sessionMeta(session),
-                        session.completedAt
-                          ? d(new Date(session.completedAt), "short")
-                          : "",
+                        t(
+                          "plan.exerciseCount",
+                          { count: session.exercises.length },
+                          session.exercises.length,
+                        ),
                       ]
                         .filter(Boolean)
                         .join(", ")
-                    }}
+                    }}</span>
                   </div>
                 </div>
-
-                <NeoBadge
-                  v-if="session.status === 'completed' && session.comparison"
-                  :tone="compliance(session).met === compliance(session).total ? 'success' : 'warning'"
-                  data-testid="compliance-chip"
+                <span
+                  class="material-icons text-black dark:text-white transition-transform duration-200"
+                  :class="{ 'rotate-180': expanded.has(session.id) }"
                 >
-                  {{ t("plan.targetsMet", { ...compliance(session) }) }}
-                </NeoBadge>
-                <NeoBadge v-else-if="session.status === 'skipped'">
-                  {{ t("plan.skipped") }}
-                </NeoBadge>
-              </div>
-
-              <div
-                v-if="session.status === 'skipped'"
-                class="mt-3 flex items-center justify-between gap-3"
-              >
+                  expand_more
+                </span>
+              </button>
+              <div v-if="expanded.has(session.id)" class="px-4 pb-4">
                 <p
-                  class="text-sm text-black dark:text-white opacity-80 italic min-w-0"
+                  v-if="session.notes"
+                  class="mb-3 text-sm text-black dark:text-white whitespace-pre-line"
                 >
-                  {{ session.skipReason }}
+                  {{ session.notes }}
                 </p>
-                <NeoButton
-                  variant="secondary"
-                  size="sm"
-                  class="shrink-0"
-                  :disabled="busy"
-                  data-testid="put-back"
-                  @click.stop="putBack(session.id)"
-                >
-                  <template #icon>
-                    <span class="material-icons text-base!">undo</span>
-                  </template>
-                  {{ t("plan.putBack") }}
-                </NeoButton>
+                <PlannedExerciseList
+                  :exercises="session.exercises"
+                  :weight-unit="weightUnit"
+                />
+                <SessionActions
+                  :status="session.status"
+                  :busy="busy"
+                  class="mt-4"
+                  @start="start(session.id)"
+                  @skip="skip(session, $event)"
+                />
               </div>
             </div>
-          </template>
-        </section>
+          </section>
+
+          <!-- Done, completed and skipped sessions -->
+          <section v-if="done.length" class="space-y-3">
+            <button
+              type="button"
+              class="w-full flex justify-between items-center bg-nb-overlay p-4 border-3 border-nb-border rounded-xl shadow-brutal dark:bg-zinc-600"
+              :aria-expanded="showDone"
+              data-testid="done-toggle"
+              @click="showDone = !showDone"
+            >
+              <span class="text-base font-bold text-black dark:text-white">
+                {{ t("plan.done") }}
+              </span>
+              <span class="flex items-center gap-2">
+                <NeoBadge tone="accent">{{ done.length }}</NeoBadge>
+                <span
+                  class="material-icons text-black dark:text-white transition-transform duration-200"
+                  :class="{ 'rotate-180': showDone }"
+                >
+                  expand_more
+                </span>
+              </span>
+            </button>
+
+            <template v-if="showDone">
+              <div
+                v-for="session in done"
+                :key="session.id"
+                class="bg-white border-3 border-nb-border rounded-xl shadow-brutal-sm p-4 dark:bg-zinc-700 dark:text-white"
+                :class="{ 'cursor-pointer': session.workoutId }"
+                data-testid="done-session"
+                @click="openWorkout(session)"
+              >
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="font-bold text-black dark:text-white">
+                      {{ session.label }}
+                    </div>
+                    <div class="text-xs text-black dark:text-white opacity-70">
+                      {{
+                        [
+                          sessionMeta(session),
+                          session.completedAt
+                            ? d(new Date(session.completedAt), "short")
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(", ")
+                      }}
+                    </div>
+                  </div>
+
+                  <NeoBadge
+                    v-if="session.status === 'completed' && session.comparison"
+                    :tone="compliance(session).met === compliance(session).total ? 'success' : 'warning'"
+                    data-testid="compliance-chip"
+                  >
+                    {{ t("plan.targetsMet", { ...compliance(session) }) }}
+                  </NeoBadge>
+                  <NeoBadge v-else-if="session.status === 'skipped'">
+                    {{ t("plan.skipped") }}
+                  </NeoBadge>
+                </div>
+
+                <div
+                  v-if="session.status === 'skipped'"
+                  class="mt-3 flex items-center justify-between gap-3"
+                >
+                  <p
+                    class="text-sm text-black dark:text-white opacity-80 italic min-w-0"
+                  >
+                    {{ session.skipReason }}
+                  </p>
+                  <NeoButton
+                    variant="secondary"
+                    size="sm"
+                    class="shrink-0"
+                    :disabled="busy"
+                    data-testid="put-back"
+                    @click.stop="putBack(session.id)"
+                  >
+                    <template #icon>
+                      <span class="material-icons text-base!">undo</span>
+                    </template>
+                    {{ t("plan.putBack") }}
+                  </NeoButton>
+                </div>
+              </div>
+            </template>
+          </section>
+        </template>
       </template>
     </div>
   </div>
@@ -323,8 +346,10 @@ import type {
 } from "@/types/domain";
 import DumbbellLoader from "@/components/DumbbellLoader.vue";
 import NeoBadge from "@/components/NeoBadge.vue";
+import PlanProgress from "@/components/PlanProgress.vue";
 
 const INTENSITIES: Intensity[] = ["heavy", "light"];
+const VIEWS = ["sessions", "progress"] as const;
 
 const router = useRouter();
 const { t, d } = useI18n();
@@ -347,6 +372,7 @@ const selectedPlanId = ref<Id | null>(null);
 const detail = ref<Plan | null>(null);
 const expanded = ref(new Set<Id>());
 const showDone = ref(false);
+const view = ref<(typeof VIEWS)[number]>("sessions");
 const updating = ref(false);
 
 const busy = computed(() => updating.value || starting.value !== null);

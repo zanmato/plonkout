@@ -399,7 +399,31 @@
       "best1RM": "Best est. 1RM",
       "loadError": "Error loading the comparison"
     },
-    "openNext": "{session} of {plan}, open the plan"
+    "openNext": "{session} of {plan}, open the plan",
+    "views": {
+      "sessions": "Sessions",
+      "progress": "Progress"
+    },
+    "progress": {
+      "empty": "Progress shows here once the plan has exercises with a weight.",
+      "previous": "Previous exercise",
+      "next": "Next exercise",
+      "position": "{at} of {count}",
+      "chart": "{exercise}: planned weight per session and the best set",
+      "planned": "Planned",
+      "best": "Best set",
+      "met": "Met",
+      "short": "Short",
+      "session": "Session",
+      "result": "Result",
+      "state": {
+        "met": "Met",
+        "short": "Short of the plan",
+        "skipped": "Skipped",
+        "next": "Next up",
+        "planned": "Planned"
+      }
+    }
   },
   "oauth": {
     "title": "Connect an app",
