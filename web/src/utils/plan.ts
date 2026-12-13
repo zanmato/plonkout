@@ -100,3 +100,58 @@ export function doneSessions(sessions: PlannedSession[]): PlannedSession[] {
     .filter((session) => session.status === "completed" || session.status === "skipped")
     .sort((a, b) => b.position - a.position);
 }
+
+/** One prescribed set of a session: a target's set number, for one arm */
+export interface PlannedSlot {
+  targetId: string;
+  targetSeq: number;
+  arm: "" | "left" | "right";
+}
+
+/**
+ * Every set a planned exercise prescribes, in the plan's order. Must match
+ * prefill in server/internal/plan/start.go: a single arm exercise gets a set
+ * per arm, the dominant one first, unless the target is for one arm only.
+ */
+export function plannedSlots(planned: Pick<PlannedExercise, "singleArm" | "targets">, dominantArm: DominantArm): PlannedSlot[] {
+  const offArm = dominantArm === "left" ? "right" : "left";
+  return planned.targets.flatMap((target) =>
+    Array.from({ length: target.sets }, (_, i): PlannedSlot[] => {
+      const slot = (arm: PlannedSlot["arm"]) => ({ targetId: target.id, targetSeq: i + 1, arm });
+      if (target.arm) return [slot(target.arm)];
+      if (!planned.singleArm) return [slot("")];
+      return [slot(dominantArm), slot(offArm)];
+    }).flat(),
+  );
+}
+
+const slotKey = (slot: { targetId?: string; targetSeq?: number; arm?: string }) =>
+  `${slot.targetId}:${slot.targetSeq ?? 0}:${slot.arm === "both" ? "" : (slot.arm ?? "")}`;
+
+/** The prescribed sets of a planned exercise that the workout has no set for */
+export function missingSlots(
+  planned: Pick<PlannedExercise, "singleArm" | "targets">,
+  sets: readonly { targetId?: string; targetSeq?: number; arm?: string }[],
+  dominantArm: DominantArm,
+): PlannedSlot[] {
+  const present = new Set(sets.filter((set) => set.targetId).map(slotKey));
+  return plannedSlots(planned, dominantArm).filter((slot) => !present.has(slotKey(slot)));
+}
+
+/**
+ * Where a missing slot goes back among a workout's sets: before the first set
+ * that comes later in the plan, else after the last set linked to the plan,
+ * else at the end.
+ */
+export function slotPosition(
+  slot: PlannedSlot,
+  sets: readonly { targetId?: string; targetSeq?: number; arm?: string }[],
+  order: readonly PlannedSlot[],
+): number {
+  const rank = new Map(order.map((s, i) => [slotKey(s), i]));
+  const mine = rank.get(slotKey(slot)) ?? Infinity;
+  const later = sets.findIndex((set) => set.targetId && (rank.get(slotKey(set)) ?? -1) > mine);
+  if (later !== -1) return later;
+  const lastLinked = sets.findLastIndex((set) => set.targetId);
+  return lastLinked === -1 ? sets.length : lastLinked + 1;
+}

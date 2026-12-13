@@ -381,6 +381,7 @@
     "finishWorkout": "Avsluta passet",
     "loadError": "Kunde inte ladda programmet",
     "startError": "Kunde inte starta passet",
+    "restoreSets": "Lägg tillbaka {count} planerat set | Lägg tillbaka {count} planerade set",
     "skippedSession": "Hoppade över {label}",
     "skipError": "Kunde inte hoppa över passet",
     "putBackError": "Kunde inte lägga tillbaka passet",

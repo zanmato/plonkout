@@ -563,6 +563,37 @@ describe("WorkoutEdit.vue", () => {
       ]);
     });
 
+    it("puts deleted planned sets back, linked to their targets", async () => {
+      const sets = () => wrapper.vm.workout.exercises[0].sets;
+      const slots = () => sets().map((set: any) => [set.targetSeq, set.arm]);
+      expect(wrapper.find('[data-testid="restore-planned-0"]').exists()).toBe(false);
+      const targetId = sets()[0].targetId;
+
+      // The dominant arm's set goes, the plan wants it back
+      wrapper.vm.deleteSet(0, 0);
+      await flushPromises();
+      expect(slots()).toEqual([[1, "right"]]);
+      const restore = wrapper.find('[data-testid="restore-planned-0"]');
+      expect(restore.text()).toContain("Add back 1 planned set");
+
+      await restore.trigger("click");
+      expect(slots()).toEqual([[1, "left"], [1, "right"]]);
+      expect(sets()[0].targetId).toBe(targetId);
+      expect(wrapper.find('[data-testid="restore-planned-0"]').exists()).toBe(false);
+    });
+
+    it("adds a missing planned set before a new one", () => {
+      const sets = () => wrapper.vm.workout.exercises[0].sets;
+      wrapper.vm.deleteSet(0, 1);
+      wrapper.vm.addSet(0);
+      expect(sets().map((set: any) => [set.targetSeq, set.arm])).toEqual([[1, "left"], [1, "right"]]);
+
+      // Nothing is missing now, so the next one is a set of its own
+      wrapper.vm.addSet(0);
+      expect(sets()).toHaveLength(3);
+      expect(sets()[2].targetId).toBeUndefined();
+    });
+
     it("finishes the workout, completing the session, and compares it with the plan", async () => {
       expect(wrapper.find('[data-testid="plan-comparison"]').exists()).toBe(false);
 

@@ -386,6 +386,7 @@
     "finishWorkout": "Finish workout",
     "loadError": "Error loading the plan",
     "startError": "Could not start the session",
+    "restoreSets": "Add back {count} planned set | Add back {count} planned sets",
     "skippedSession": "Skipped {label}",
     "skipError": "Could not skip the session",
     "putBackError": "Could not put the session back",

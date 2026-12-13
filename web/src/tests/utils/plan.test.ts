@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  missingSlots,
+  plannedSlots,
+  slotPosition,
   complianceOf,
   doneSessions,
   formatRange,
@@ -133,3 +136,37 @@ describe("doneSessions", () => {
     expect(doneSessions(sessions).map((s) => s.id)).toEqual(["b", "a"]);
   });
 });
+
+describe("planned slots", () => {
+  const planned = {
+    singleArm: true,
+    targets: [
+      target({ id: "top", sets: 1, arm: "" }),
+      target({ id: "back", sets: 2, arm: "" }),
+      target({ id: "left", sets: 1, arm: "left" }),
+    ],
+  };
+
+  it("lists every prescribed set, the dominant arm first, a one arm target once", () => {
+    expect(plannedSlots(planned, "right").map((s) => `${s.targetId}${s.targetSeq}${s.arm[0]}`)).toEqual([
+      "top1r", "top1l", "back1r", "back1l", "back2r", "back2l", "left1l",
+    ]);
+  });
+
+  it("finds the missing ones and where they go back", () => {
+    const order = plannedSlots(planned, "right");
+    const sets = [
+      { targetId: undefined, arm: "" },
+      { targetId: "top", targetSeq: 1, arm: "right" },
+      { targetId: "top", targetSeq: 1, arm: "left" },
+      { targetId: "back", targetSeq: 2, arm: "right" },
+      { targetId: undefined, arm: "" },
+    ];
+    const missing = missingSlots(planned, sets, "right");
+    expect(missing.map((s) => `${s.targetId}${s.targetSeq}${s.arm[0]}`)).toEqual(["back1r", "back1l", "back2l", "left1l"]);
+    // Before the first set later in the plan, else after the last planned set
+    expect(slotPosition(missing[0]!, sets, order)).toBe(3);
+    expect(slotPosition(missing[3]!, sets, order)).toBe(4);
+  });
+});
+

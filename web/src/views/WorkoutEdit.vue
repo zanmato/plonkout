@@ -436,6 +436,20 @@
                 </div>
               </div>
 
+              <!-- The plan's sets that were deleted, put back linked to their targets -->
+              <NeoButton
+                v-if="missingFor(exercise).length"
+                variant="secondary"
+                class="mt-4 w-full"
+                :data-testid="`restore-planned-${exerciseIndex}`"
+                @click="restorePlanned(exerciseIndex)"
+              >
+                <template #icon>
+                  <span class="material-icons">restore</span>
+                </template>
+                {{ t("plan.restoreSets", { count: missingFor(exercise).length }, missingFor(exercise).length) }}
+              </NeoButton>
+
               <!-- Add Set Button -->
               <NeoButton
                 variant="primary"
@@ -575,7 +589,15 @@ import { useUnits } from "@/composables/useUnits";
 import { useExerciseHistory } from "@/composables/useExerciseHistory";
 import { INTENSITIES, formatEntrySets } from "@/utils/exerciseHistory";
 import { copyExercise } from "@/utils/copyExercise";
-import { formatSetTarget, targetWeightFor, type DominantArm } from "@/utils/plan";
+import {
+  formatSetTarget,
+  missingSlots,
+  plannedSlots,
+  slotPosition,
+  targetWeightFor,
+  type DominantArm,
+  type PlannedSlot,
+} from "@/utils/plan";
 import SetTypeSheet from "@/components/SetTypeSheet.vue";
 import WarmupSheet, { type WarmupRamp } from "@/components/WarmupSheet.vue";
 import { loadRestSettings, useRestTimer } from "@/composables/useRestTimer";
@@ -951,14 +973,45 @@ function deleteSet(exerciseIndex: number, setIndex: number): void {
 }
 
 /**
- * Add a new set to an exercise
+ * The plan's sets this exercise has lost, e.g. by a delete, in plan order
+ */
+function missingFor(exercise: WorkoutExercise): PlannedSlot[] {
+  const planned = plannedExercise(exercise);
+  return planned ? missingSlots(planned, exercise.sets, dominantArm.value) : [];
+}
+
+/**
+ * Put a planned set back where the plan has it, linked to its target so it
+ * counts for the plan. Returns its index.
+ */
+function insertSlot(exercise: WorkoutExercise, slot: PlannedSlot): number {
+  const order = plannedSlots(plannedExercise(exercise)!, dominantArm.value);
+  const at = slotPosition(slot, exercise.sets, order);
+  exercise.sets.splice(at, 0, { ...createNewSet(), arm: slot.arm, targetId: slot.targetId, targetSeq: slot.targetSeq });
+  return at;
+}
+
+/**
+ * Put back every planned set the exercise has lost
+ */
+function restorePlanned(exerciseIndex: number): void {
+  const exercise = workout.value.exercises[exerciseIndex]!;
+  for (const slot of missingFor(exercise)) insertSlot(exercise, slot);
+}
+
+/**
+ * Add a set to an exercise. While a planned set is missing it comes back
+ * first, so a set added by hand still counts for the plan.
  */
 function addSet(exerciseIndex: number): void {
-  workout.value.exercises[exerciseIndex]!.sets.push(createNewSet());
+  const exercise = workout.value.exercises[exerciseIndex]!;
+  const [missing] = missingFor(exercise);
+  let newSetIndex = exercise.sets.length;
+  if (missing) newSetIndex = insertSlot(exercise, missing);
+  else exercise.sets.push(createNewSet());
 
   // Focus the first input of the new set once it is rendered
   nextTick(() => {
-    const newSetIndex = workout.value.exercises[exerciseIndex]!.sets.length - 1;
     const editor = setEditorRefs.get(`${exerciseIndex}-${newSetIndex}`);
     if (isFocusable(editor)) editor.focus();
   });
