@@ -88,6 +88,26 @@ describe("StrengthSetEditor.vue with a plan target", () => {
     expect(wrapper.find('[data-testid="set-target"]').text()).toContain("Top set · 119.5 kg × 5");
   });
 
+  it("offers the nearest weight only a little under the planned one", async () => {
+    const offered = (weight: number | null) =>
+      createWrapper({ set: emptySet({ weight }), target: target({ weight: 37.5 }), targetWeight: 37.5 })
+        .find('[data-testid="set-nearest"]');
+    expect(offered(null).exists()).toBe(false);
+    expect(offered(37.5).exists()).toBe(false);
+    // Rounding is no reason, the plan counts it as met already
+    expect(offered(37).exists()).toBe(false);
+    expect(offered(30).exists()).toBe(false);
+
+    const nearest = offered(36.25);
+    expect(nearest.text()).toContain("Nearest to 37.5 kg here");
+    expect(nearest.attributes("aria-pressed")).toBe("false");
+    await nearest.trigger("click");
+    const wrapper = createWrapper({ set: emptySet({ weight: 36.25, nearest: true }), target: target({ weight: 37.5 }), targetWeight: 37.5 });
+    expect(wrapper.find('[data-testid="set-nearest"]').attributes("aria-pressed")).toBe("true");
+    await wrapper.find('[data-testid="set-nearest"]').trigger("click");
+    expect(wrapper.emitted("update:nearest")).toEqual([[false]]);
+  });
+
   it("uses the target as placeholders while nothing is logged", () => {
     const wrapper = createWrapper({ target: target(), targetWeight: 145 });
     const inputs = wrapper.findAll('input[type="number"]');

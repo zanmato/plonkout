@@ -534,6 +534,7 @@
     }
   },
   "set": {
+    "nearest": "Nearest to {weight} {unit} here",
     "done": "Done",
     "markNotDone": "Mark set not done",
     "fillAsPlanned": "Fill as planned and start rest"

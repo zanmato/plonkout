@@ -81,6 +81,10 @@
           "arm": {
             "type": "string"
           },
+          "nearest": {
+            "description": "Lifted at the nearest weight the gym has to the planned one.",
+            "type": "boolean"
+          },
           "reps": {
             "format": "int32",
             "type": [
@@ -3449,6 +3453,10 @@
           },
           "done": {
             "description": "Ticked off as done during the workout.",
+            "type": "boolean"
+          },
+          "nearest": {
+            "description": "Lifted at the nearest weight available to the planned one, so it meets the target's weight.",
             "type": "boolean"
           },
           "notes": {

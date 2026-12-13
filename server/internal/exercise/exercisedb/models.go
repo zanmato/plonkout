@@ -357,4 +357,5 @@ type WorkoutSet struct {
 	TargetID          *uuid.UUID
 	TargetSeq         *int32
 	Done              bool
+	Nearest           bool
 }

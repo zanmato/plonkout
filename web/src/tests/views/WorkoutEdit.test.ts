@@ -594,6 +594,21 @@ describe("WorkoutEdit.vue", () => {
       expect(sets()[2].targetId).toBeUndefined();
     });
 
+    it("counts a set at the gym's nearest weight once it is marked so", async () => {
+      // 97.5 for a planned 100, as close as this stack gets
+      wrapper.vm.updateSetField(0, 0, "weight", 97.5);
+      wrapper.vm.updateSetField(0, 0, "reps", 5);
+      wrapper.vm.updateSetField(0, 1, "weight", 80);
+      wrapper.vm.updateSetField(0, 1, "reps", 5);
+      wrapper.findAllComponents({ name: "StrengthSetEditor" })[0]!.vm.$emit("update:nearest", true);
+      expect(wrapper.vm.workout.exercises[0].sets[0].nearest).toBe(true);
+
+      await wrapper.find('[data-testid="finish-workout"]').trigger("click");
+      await wrapper.vm.saveWorkout();
+      await flushPromises();
+      expect(wrapper.find('[data-testid="plan-comparison"]').text()).toContain("1/1");
+    });
+
     it("finishes the workout, completing the session, and compares it with the plan", async () => {
       expect(wrapper.find('[data-testid="plan-comparison"]').exists()).toBe(false);
 

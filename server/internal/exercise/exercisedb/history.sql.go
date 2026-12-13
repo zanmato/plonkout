@@ -67,7 +67,7 @@ func (q *Queries) HistoryEntries(ctx context.Context, arg HistoryEntriesParams) 
 }
 
 const historySets = `-- name: HistorySets :many
-SELECT id, user_id, workout_exercise_id, position, type, weight, distance, reps, time, rpe, arm, notes, target_id, target_seq, done FROM workout_sets
+SELECT id, user_id, workout_exercise_id, position, type, weight, distance, reps, time, rpe, arm, notes, target_id, target_seq, done, nearest FROM workout_sets
 WHERE workout_exercise_id = ANY($1::uuid[])
 ORDER BY workout_exercise_id, position
 `
@@ -97,6 +97,7 @@ func (q *Queries) HistorySets(ctx context.Context, workoutExerciseIds []uuid.UUI
 			&i.TargetID,
 			&i.TargetSeq,
 			&i.Done,
+			&i.Nearest,
 		); err != nil {
 			return nil, err
 		}

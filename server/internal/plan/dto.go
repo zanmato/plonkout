@@ -164,4 +164,5 @@ type ActualSet struct {
 	Arm       string   `json:"arm"`
 	Type      string   `json:"type"`
 	TargetSeq *int32   `json:"targetSeq,omitempty"`
+	Nearest   bool     `json:"nearest,omitempty" doc:"Lifted at the nearest weight the gym has to the planned one."`
 }

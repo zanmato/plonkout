@@ -91,8 +91,8 @@ func (b *InsertWorkoutExerciseBatchResults) Close() error {
 
 const insertWorkoutSet = `-- name: InsertWorkoutSet :batchexec
 INSERT INTO workout_sets (
-  workout_exercise_id, position, type, weight, distance, reps, time, rpe, arm, notes, target_id, target_seq, done
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+  workout_exercise_id, position, type, weight, distance, reps, time, rpe, arm, notes, target_id, target_seq, done, nearest
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 `
 
 type InsertWorkoutSetBatchResults struct {
@@ -115,6 +115,7 @@ type InsertWorkoutSetParams struct {
 	TargetID          *uuid.UUID
 	TargetSeq         *int32
 	Done              bool
+	Nearest           bool
 }
 
 func (q *Queries) InsertWorkoutSet(ctx context.Context, arg []InsertWorkoutSetParams) *InsertWorkoutSetBatchResults {
@@ -134,6 +135,7 @@ func (q *Queries) InsertWorkoutSet(ctx context.Context, arg []InsertWorkoutSetPa
 			a.TargetID,
 			a.TargetSeq,
 			a.Done,
+			a.Nearest,
 		}
 		batch.Queue(insertWorkoutSet, vals...)
 	}

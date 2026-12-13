@@ -223,6 +223,7 @@ func writeExercises(ctx context.Context, q *workoutdb.Queries, workoutID uuid.UU
 				TargetID:          set.TargetID,
 				TargetSeq:         set.TargetSeq,
 				Done:              set.Done,
+				Nearest:           set.Nearest,
 			})
 		}
 	}
@@ -328,6 +329,7 @@ func load(ctx context.Context, q *workoutdb.Queries, rows []workoutdb.Workout) (
 			TargetID:  row.TargetID,
 			TargetSeq: row.TargetSeq,
 			Done:      row.Done,
+			Nearest:   row.Nearest,
 		})
 	}
 	exercises := make(map[uuid.UUID][]WorkoutExercise, len(rows))

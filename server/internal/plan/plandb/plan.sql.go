@@ -218,7 +218,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 const listActualSets = `-- name: ListActualSets :many
 SELECT w.planned_session_id AS session_id, we.id AS workout_exercise_id, we.position AS exercise_position,
        we.name, we.planned_exercise_id, ws.position, ws.type, ws.weight, ws.reps, ws.time, ws.rpe, ws.arm,
-       ws.target_id, ws.target_seq
+       ws.target_id, ws.target_seq, ws.nearest
 FROM workouts w
 JOIN workout_exercises we ON we.workout_id = w.id
 JOIN workout_sets ws ON ws.workout_exercise_id = we.id
@@ -241,6 +241,7 @@ type ListActualSetsRow struct {
 	Arm               string
 	TargetID          *uuid.UUID
 	TargetSeq         *int32
+	Nearest           bool
 }
 
 // What was logged in the workouts of these sessions, for the planned versus
@@ -269,6 +270,7 @@ func (q *Queries) ListActualSets(ctx context.Context, sessionIds []uuid.UUID) ([
 			&i.Arm,
 			&i.TargetID,
 			&i.TargetSeq,
+			&i.Nearest,
 		); err != nil {
 			return nil, err
 		}

@@ -27,6 +27,9 @@ type WorkoutSet struct {
 	TargetSeq *int32     `json:"targetSeq,omitempty" minimum:"1"`
 	// Done is ticked off in the live workout, which starts the rest timer.
 	Done bool `json:"done,omitempty" doc:"Ticked off as done during the workout."`
+	// Nearest marks a planned set lifted at the closest weight the gym has,
+	// such as 36.25 on a stack for a planned 37.5.
+	Nearest bool `json:"nearest,omitempty" doc:"Lifted at the nearest weight available to the planned one, so it meets the target's weight."`
 }
 
 // WorkoutExercise is an exercise as performed in a workout. Name and attributes are a

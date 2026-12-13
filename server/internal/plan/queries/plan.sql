@@ -94,7 +94,7 @@ ORDER BY planned_exercise_id, position;
 -- actual comparison.
 SELECT w.planned_session_id AS session_id, we.id AS workout_exercise_id, we.position AS exercise_position,
        we.name, we.planned_exercise_id, ws.position, ws.type, ws.weight, ws.reps, ws.time, ws.rpe, ws.arm,
-       ws.target_id, ws.target_seq
+       ws.target_id, ws.target_seq, ws.nearest
 FROM workouts w
 JOIN workout_exercises we ON we.workout_id = w.id
 JOIN workout_sets ws ON ws.workout_exercise_id = we.id

@@ -302,6 +302,11 @@ function planOut(plan: Plan, actuals = false): Plan {
 // Planned versus done, a port of the server's compare.go.
 
 const weightTolerance = 0.5;
+const nearestShare = 0.9;
+
+const weightMet = (set: LoggedSet, expected: number) =>
+  set.weight !== null &&
+  (set.weight + weightTolerance >= expected || (Boolean(set.nearest) && set.weight >= expected * nearestShare));
 
 const epley1RM = (weight: number, reps: number) =>
   weight <= 0 || reps <= 0 ? 0 : weight * (1 + Math.min(reps, 12) / 30);
@@ -322,6 +327,7 @@ function actual(set: LoggedSet): ActualSet {
     arm: set.arm,
     type: set.type,
     ...(set.targetSeq !== undefined ? { targetSeq: set.targetSeq } : {}),
+    ...(set.nearest ? { nearest: true } : {}),
   };
 }
 
@@ -350,7 +356,7 @@ function compareTarget(target: Target, planned: PlannedExercise, sets: LoggedSet
         let expected = target.weight;
         // A one arm target lists that arm's own weight
         if (i > 0 && !target.arm && planned.offArmPercent !== null) expected = (expected * planned.offArmPercent) / 100;
-        if (set.weight === null || set.weight + weightTolerance < expected) met = false;
+        if (!weightMet(set, expected)) met = false;
       }
     });
   }
@@ -456,7 +462,7 @@ const noContent = () => new HttpResponse(null, { status: 204 });
 // The server refuses fields it does not know, so the fake does too. That keeps
 // editor only state from leaking into request bodies unnoticed.
 
-const setFields = ["type", "weight", "distance", "reps", "time", "rpe", "arm", "notes", "targetId", "targetSeq", "done"];
+const setFields = ["type", "weight", "distance", "reps", "time", "rpe", "arm", "notes", "targetId", "targetSeq", "done", "nearest"];
 const setTypes = ["regular", "warmup", "failure", "drop"];
 const exerciseFields = [
   "exerciseId",

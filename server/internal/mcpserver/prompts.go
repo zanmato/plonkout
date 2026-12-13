@@ -23,7 +23,7 @@ A plan is an ordered queue of sessions. The user opens the app, picks the next s
 - Only pending sessions can be changed. Started, completed and skipped ones are history.
 - Exercise names must match the list, ignoring case. An unknown name is refused with suggestions; set createMissingExercises only when the user really does a new exercise.
 
-To review, call get_plan with actuals: every session with a workout carries planned against done per target, whether it was met, the top RPE and the best estimated 1RM (Epley). get_exercise_stats gives the longer history of one exercise.
+To review, call get_plan with actuals: every session with a workout carries planned against done per target, whether it was met, the top RPE and the best estimated 1RM (Epley). A set marked nearest was lifted at the closest weight the gym has to the planned one and counts as met: when it keeps happening, plan weights the gym can load. get_exercise_stats gives the longer history of one exercise.
 
 The food diary counts what the user eats against a daily goal (nutritionGoal in get_context). Unlike workouts, you log food yourself when asked.
 

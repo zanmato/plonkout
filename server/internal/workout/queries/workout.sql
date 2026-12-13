@@ -59,8 +59,8 @@ INSERT INTO workout_exercises (
 
 -- name: InsertWorkoutSet :batchexec
 INSERT INTO workout_sets (
-  workout_exercise_id, position, type, weight, distance, reps, time, rpe, arm, notes, target_id, target_seq, done
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
+  workout_exercise_id, position, type, weight, distance, reps, time, rpe, arm, notes, target_id, target_seq, done, nearest
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
 
 -- name: ExerciseIDsByName :many
 -- Links logged exercises to the exercise list when the client only sent a name.

@@ -295,6 +295,55 @@ func TestOneArmTarget(t *testing.T) {
 	}
 }
 
+// A set lifted at the gym's nearest weight to the planned one, such as 122.5
+// for a planned 125, meets the target when it is marked nearest, unless it is
+// far under it.
+func TestNearestWeightMeetsTheTarget(t *testing.T) {
+	h := apitest.New(t)
+	u := newUserWithExercises(t, h)
+	p := createPlan(t, h, u)
+	session := p.Sessions[1]
+
+	var started struct{ WorkoutID uuid.UUID }
+	h.Expect(h.Do(http.MethodPost, "/planned-sessions/"+session.ID.String()+"/start", nil, u.Session), http.StatusOK).Decode(t, &started)
+	var w workout.Workout
+	h.Expect(h.Do(http.MethodGet, "/workouts/"+started.WorkoutID.String(), nil, u.Session), http.StatusOK).Decode(t, &w)
+
+	// The bench volume target is 4 × 6 at 125
+	met := func(weights []float64, nearest bool) bool {
+		t.Helper()
+		bench := w.Exercises[0]
+		for i := range bench.Sets {
+			weight, reps := weights[i], int32(6)
+			bench.Sets[i].Weight, bench.Sets[i].Reps, bench.Sets[i].Nearest = &weight, &reps, nearest && weight < 125
+		}
+		update := workout.WorkoutUpdate{WorkoutInput: workout.WorkoutInput{
+			Name: w.Name, Started: w.Started, Exercises: w.Exercises,
+		}, Revision: w.Revision}
+		h.Expect(h.Do(http.MethodPut, "/workouts/"+w.ID.String(), update, u.Session), http.StatusOK).Decode(t, &w)
+		if bench.Sets[0].Nearest != w.Exercises[0].Sets[0].Nearest {
+			t.Fatal("nearest is stored with the set")
+		}
+		var withActuals plan.Plan
+		h.Expect(h.Do(http.MethodGet, "/plans/"+p.ID.String()+"?actuals=true", nil, u.Session), http.StatusOK).Decode(t, &withActuals)
+		target := withActuals.Sessions[1].Comparison.Exercises[0].Targets[0]
+		if target.Sets[0].Nearest != (nearest && weights[0] < 125) {
+			t.Fatal("the comparison says which sets were at the nearest weight")
+		}
+		return target.Met
+	}
+
+	if met([]float64{122.5, 125, 125, 122.5}, false) {
+		t.Fatal("2.5 under the plan, unmarked, falls short")
+	}
+	if !met([]float64{122.5, 125, 125, 122.5}, true) {
+		t.Fatal("2.5 under the plan, marked nearest, meets it")
+	}
+	if met([]float64{100, 125, 125, 125}, true) {
+		t.Fatal("20% under the plan is not the nearest weight, whatever the mark says")
+	}
+}
+
 func TestSkipReorderAndEdit(t *testing.T) {
 	h := apitest.New(t)
 	u := newUserWithExercises(t, h)

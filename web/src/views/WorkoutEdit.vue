@@ -416,6 +416,9 @@
                     @update:notes="
                       updateSetField(exerciseIndex, setIndex, 'notes', $event)
                     "
+                    @update:nearest="
+                      updateSetField(exerciseIndex, setIndex, 'nearest', $event)
+                    "
                     @add-set="addSet(exerciseIndex)"
                     @delete-set="deleteSet(exerciseIndex, setIndex)"
                   />

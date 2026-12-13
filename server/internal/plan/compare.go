@@ -13,6 +13,10 @@ import (
 // 17.5 or a 21.25 target lifted as 21 on a stack that jumps in whole kilos.
 const weightTolerance = 0.5
 
+// nearestShare is how far under the planned weight a set marked nearest may
+// be and still meet it: the gym's closest weight, not a typo.
+const nearestShare = 0.9
+
 // Epley1RM estimates a one rep max, capped at 12 reps where the formula is
 // reliable. It must match calculateEpley1RM in the web app.
 func Epley1RM(weight float64, reps int32) float64 {
@@ -145,7 +149,7 @@ func compareTarget(target Target, planned PlannedExercise, rows []plandb.ListAct
 				if i > 0 && target.Arm == "" && planned.OffArmPercent != nil {
 					expected = expected * *planned.OffArmPercent / 100
 				}
-				if s.Weight == nil || *s.Weight+weightTolerance < expected {
+				if !weightMet(s, expected) {
 					met = false
 				}
 			}
@@ -153,6 +157,18 @@ func compareTarget(target Target, planned PlannedExercise, rows []plandb.ListAct
 	}
 	out.Met = met && out.Done >= target.Sets
 	return out
+}
+
+// weightMet is a set at the expected weight, give or take rounding, or one
+// marked as the nearest weight the gym has that is not far under it.
+func weightMet(row plandb.ListActualSetsRow, expected float64) bool {
+	if row.Weight == nil {
+		return false
+	}
+	if *row.Weight+weightTolerance >= expected {
+		return true
+	}
+	return row.Nearest && *row.Weight >= expected*nearestShare
 }
 
 // done is a set with anything logged.
@@ -193,6 +209,6 @@ func effectiveRPE(row plandb.ListActualSetsRow) *float64 {
 func actual(row plandb.ListActualSetsRow) ActualSet {
 	return ActualSet{
 		Weight: row.Weight, Reps: row.Reps, Time: row.Time, RPE: effectiveRPE(row), Arm: row.Arm, Type: row.Type,
-		TargetSeq: row.TargetSeq,
+		TargetSeq: row.TargetSeq, Nearest: row.Nearest,
 	}
 }

@@ -25,6 +25,10 @@ export type ActivityInput = {
 
 export type ActualSet = {
     arm: string;
+    /**
+     * Lifted at the nearest weight the gym has to the planned one.
+     */
+    nearest?: boolean;
     reps: number | null;
     rpe: number | null;
     targetSeq?: number;
@@ -1106,6 +1110,10 @@ export type WorkoutSet = {
      * Ticked off as done during the workout.
      */
     done?: boolean;
+    /**
+     * Lifted at the nearest weight available to the planned one, so it meets the target's weight.
+     */
+    nearest?: boolean;
     notes: string;
     reps: number | null;
     rpe: number | null;

@@ -262,6 +262,25 @@
       </div>
     </div>
 
+    <!--
+      Under the planned weight but close: the gym may not have that weight,
+      e.g. 36.25 on a stack for a planned 37.5. Marked, it meets the target.
+    -->
+    <button
+      v-if="nearestOffered"
+      type="button"
+      :class="[
+        'mb-3 inline-flex items-center gap-1 border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold text-black shadow-brutal-sm transition-all duration-200 active:shadow-none active:translate-x-0.5 active:translate-y-0.5',
+        set.nearest ? 'bg-purple-300' : 'bg-white dark:bg-zinc-600 dark:text-white',
+      ]"
+      :aria-pressed="Boolean(set.nearest)"
+      data-testid="set-nearest"
+      @click="$emit('update:nearest', !set.nearest)"
+    >
+      <span class="material-icons text-sm!">{{ set.nearest ? "check" : "straighten" }}</span>
+      {{ t("set.nearest", { weight: targetWeight, unit: weightUnit }) }}
+    </button>
+
     <!-- Notes and % of max Row -->
     <div class="flex items-center">
       <!-- % of max -->
@@ -369,6 +388,18 @@ const props = withDefaults(
   },
 );
 
+/**
+ * Offer "nearest weight" on a set under its planned weight, but not so far
+ * under that it is another weight altogether. Must match weightMet in
+ * server/internal/plan/compare.go.
+ */
+const nearestOffered = computed(() => {
+  const planned = props.targetWeight;
+  const weight = props.set.weight;
+  if (!props.trackDone || planned === null || weight === null || weight <= 0) return false;
+  return weight + 0.5 < planned && weight >= planned * 0.9;
+});
+
 const targetLabel = computed(() =>
   props.target
     ? formatSetTarget(props.target, {
@@ -405,6 +436,7 @@ const emit = defineEmits<{
   "update:rpe": [value: number | null];
   "update:arm": [value: Arm];
   "update:notes": [value: string];
+  "update:nearest": [value: boolean];
   "add-set": [];
   "delete-set": [];
 }>();
