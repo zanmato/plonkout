@@ -6,12 +6,14 @@ import { backend, type PlanSeed } from "../mocks/backend";
 import { mockPush } from "../setup";
 
 const mockShowError = vi.fn();
+const mockShowUndo = vi.fn();
 
 vi.mock("@/composables/useToast", () => ({
   useToast: () => ({
     showSuccess: vi.fn(),
     showError: mockShowError,
     showInfo: vi.fn(),
+    showUndo: mockShowUndo,
   }),
 }));
 
@@ -105,7 +107,7 @@ describe("Plan.vue", () => {
     const nextUp = byTestId("next-up").text();
     expect(wrapper.text()).toContain("Peak block");
     expect(nextUp).toContain("W3 A");
-    expect(nextUp).toContain("Week 3 · Day A");
+    expect(nextUp).toContain("Week 3, day A");
     expect(nextUp).toContain("Heavy");
     expect(nextUp).toContain("Table Pull");
     expect(nextUp).toContain("Top set");
@@ -122,7 +124,7 @@ describe("Plan.vue", () => {
 
     // Heavy or light sits in the line under the name, with the week and day
     const sub = byTestId("next-up").find('[data-testid="session-sub"]');
-    expect(sub.findAll("span").map((span) => span.text())).toEqual(["Heavy", "Week 3 · Day A"]);
+    expect(sub.text()).toBe("HeavyLightWeek 3, day A");
     expect(byTestId("next-up").find("h3").text()).toBe("W3 A");
     expect(comingUp[0]!.find('[data-testid="session-sub"]').text()).toContain("Light");
   });
@@ -208,6 +210,10 @@ describe("Plan.vue", () => {
     expect(backend.session(IDS.a).status).toBe("skipped");
     expect(backend.session(IDS.a).skipReason).toBe("Elbow is sore");
     expect(byTestId("next-up").text()).toContain("W3 B");
+    // The next session opens with its own buttons, not the skip form
+    expect(byTestId("skip-reason").exists()).toBe(false);
+    expect(byTestId("next-up").find('[data-testid="skip-session"]').exists()).toBe(true);
+    expect(mockShowUndo).toHaveBeenCalledWith("Skipped W3 A", expect.any(Function));
 
     await byTestId("done-toggle").trigger("click");
     const done = byTestId("done-session");
@@ -220,6 +226,35 @@ describe("Plan.vue", () => {
 
     expect(backend.session(IDS.a).status).toBe("pending");
     expect(byTestId("next-up").text()).toContain("W3 A");
+  });
+
+  it("takes a skip back from the toast's undo", async () => {
+    backend.seed({ plans: [peakBlock()] });
+    await createWrapper();
+    mockShowUndo.mockClear();
+
+    await byTestId("next-up").find('[data-testid="skip-session"]').trigger("click");
+    await byTestId("confirm-skip").trigger("click");
+    await flushPromises();
+    expect(backend.session(IDS.a).status).toBe("skipped");
+
+    mockShowUndo.mock.calls[0]![1]();
+    await flushPromises();
+    expect(backend.session(IDS.a).status).toBe("pending");
+    expect(byTestId("next-up").text()).toContain("W3 A");
+  });
+
+  it("sizes the intensity badge for the longer label, so the text after it lines up", async () => {
+    backend.seed({ plans: [peakBlock()] });
+    await createWrapper();
+
+    const sub = byTestId("next-up").find('[data-testid="session-sub"]');
+    expect(sub.text()).toContain("Week 3, day A");
+    const labels = sub.findAll("span > span");
+    expect(labels.map((label) => label.text())).toEqual(["Heavy", "Light"]);
+    expect(labels[0]!.classes()).not.toContain("invisible");
+    expect(labels[1]!.classes()).toContain("invisible");
+    expect(labels[1]!.attributes("aria-hidden")).toBe("true");
   });
 
   it("shows how completed sessions went and opens their workout", async () => {

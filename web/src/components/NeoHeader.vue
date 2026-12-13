@@ -3,11 +3,12 @@
     Sticks to the top while the document scrolls under it. Its height is kept
     in --header-height, for what sticks right below it. The bar is one height
     in every view: its content is a fixed 44px below the safe area, buttons
-    in it use NeoButton's header size, and the title stays on one line.
+    in it use NeoButton's header size, and the title stays on one line. Its
+    16px sides match the views' gutter, so its buttons line up with them.
   -->
   <header
     ref="header"
-    class="sticky top-0 z-30 dark:bg-header dark:text-white bg-white border-b-4 border-black flex gap-8 items-center justify-between p-2 safe-area-top-header box-content! h-11"
+    class="sticky top-0 z-30 dark:bg-header dark:text-white bg-white border-b-4 border-black flex gap-8 items-center justify-between py-2 px-4 safe-area-top-header box-content! h-11"
     data-testid="app-header"
   >
     <!-- Left Section -->

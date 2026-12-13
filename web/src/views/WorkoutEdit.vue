@@ -99,7 +99,7 @@
           <button
             v-if="plannedSession"
             type="button"
-            class="inline-flex items-center gap-1 bg-purple-300 text-black border-2 border-nb-border rounded-full px-3 py-1 text-xs font-bold shadow-brutal-sm"
+            class="inline-flex items-center gap-1 bg-purple-300 text-black border-2 border-nb-border rounded-full px-3 py-1 text-xs font-bold shadow-brutal-sm transition-all duration-200 active:shadow-none active:translate-x-0.5 active:translate-y-0.5"
             data-testid="plan-chip"
             @click="router.push({ name: 'plan' })"
           >
@@ -193,7 +193,7 @@
                   <button
                     type="button"
                     :class="[
-                      'mt-1 inline-flex items-center gap-1 border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold shadow-brutal-sm',
+                      'mt-1 inline-flex items-center gap-1 border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold shadow-brutal-sm transition-all duration-200 active:shadow-none active:translate-x-0.5 active:translate-y-0.5',
                       intensityClass(exercise.intensity),
                     ]"
                     :title="t('exercise.intensity.label')"
@@ -209,7 +209,7 @@
                   <button
                     v-if="!isTemplate && warmupRamps(exercise).length"
                     type="button"
-                    class="mt-1 ml-1 inline-flex items-center gap-1 border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold shadow-brutal-sm bg-orange-300 text-black"
+                    class="mt-1 ml-1 inline-flex items-center gap-1 border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold shadow-brutal-sm bg-orange-300 text-black transition-all duration-200 active:shadow-none active:translate-x-0.5 active:translate-y-0.5"
                     :data-testid="`warmup-chip-${exerciseIndex}`"
                     @click="warmupFor = exerciseIndex"
                   >

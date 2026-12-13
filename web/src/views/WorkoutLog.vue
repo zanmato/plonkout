@@ -149,30 +149,39 @@
               class="bg-white border-3 border-black dark:bg-zinc-700 dark:text-white rounded-xl p-5 cursor-pointer shadow-brutal transition-all duration-200 hover:shadow-none hover:translate-x-1 hover:translate-y-1 active:shadow-none active:translate-x-1 active:translate-y-1"
               @click="editWorkout(item.id!)"
             >
-              <div class="flex justify-between items-start mb-4">
-                <div
-                  class="bg-purple-300 text-black px-2.5 py-1.5 border-2 border-nb-border rounded-md text-xs font-semibold shadow-brutal-sm"
-                >
-                  {{ formatWorkoutDate(item.started) }}
+              <!--
+                When and how long as plain text: only the duplicate button
+                has a shadow, since only it can be pressed
+              -->
+              <div class="flex justify-between items-center gap-3 h-9">
+                <div class="flex items-baseline gap-2 min-w-0" data-testid="workout-when">
+                  <span class="text-[13px] font-bold text-purple-700 dark:text-purple-300 whitespace-nowrap">
+                    {{ relativeDay(new Date(item.started), now, locale) }}
+                  </span>
+                  <span class="text-xs font-bold opacity-70 tabular-nums">
+                    {{ startTime(new Date(item.started), locale) }}
+                  </span>
                 </div>
-                <div class="flex items-center gap-2">
-                  <div
-                    v-if="item.ended"
-                    class="bg-nb-overlay text-black px-2.5 py-1.5 border-2 border-nb-border rounded-md text-xs font-semibold shadow-brutal-sm"
+                <div class="flex items-center gap-3 shrink-0">
+                  <span
+                    v-if="getWorkoutDuration(item)"
+                    class="flex items-center gap-1 text-xs font-bold opacity-70"
+                    data-testid="workout-duration"
                   >
+                    <span class="material-icons text-base!" aria-hidden="true">timer</span>
                     {{ getWorkoutDuration(item) }}
-                  </div>
+                  </span>
                   <button
                     :title="t('workout.duplicate')"
                     :aria-label="t('workout.duplicate')"
-                    class="flex items-center justify-center bg-purple-300 text-black w-8 h-8 p-2 border-2 border-nb-border rounded-md shadow-brutal-sm transition-all duration-200 hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 active:shadow-none active:translate-x-0.5 active:translate-y-0.5"
+                    class="flex items-center justify-center bg-purple-300 text-black w-9 h-9 border-2 border-nb-border rounded-md shadow-brutal-sm transition-all duration-200 hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 active:shadow-none active:translate-x-0.5 active:translate-y-0.5"
                     @click.stop="duplicateWorkout(item)"
                   >
-                    <span class="material-icons text-base!">content_copy</span>
+                    <span class="material-icons text-xl!">content_copy</span>
                   </button>
                 </div>
               </div>
-              <div class="text-lg font-bold dark:text-white text-black mb-2">
+              <div class="mt-1.5 text-lg font-bold dark:text-white text-black mb-2">
                 {{ item.name }}
               </div>
               <div
@@ -225,6 +234,7 @@ import { getQueue } from "@/api/plans";
 import { usePlanSession } from "@/composables/usePlanSession";
 import { copyExercise } from "@/utils/copyExercise";
 import { parseDuration } from "@/utils/sets";
+import { relativeDay, startTime } from "@/utils/relativeDate";
 import { useToast } from "@/composables/useToast";
 import { useUnits } from "@/composables/useUnits";
 import NeoButton from "@/components/NeoButton.vue";
@@ -239,7 +249,6 @@ import {
   type TrainingGraph,
 } from "@/utils/trainingGraph";
 import type {
-  DateLike,
   Id,
   Intensity,
   QueueEntry,
@@ -282,7 +291,9 @@ interface ExerciseRow {
 }
 
 const router = useRouter();
-const { t, d } = useI18n();
+const { t, d, locale } = useI18n();
+/** Today, for the relative dates on the cards */
+const now = ref(new Date());
 const { showError } = useToast();
 const { start, starting } = usePlanSession();
 const { distanceUnit, weightUnit } = useUnits();
@@ -407,6 +418,7 @@ async function loadPage() {
 async function loadWorkouts() {
   try {
     loading.value = true;
+    now.value = new Date();
     nextCursor = undefined;
     loadedFrom = undefined;
     workouts.value = [];
@@ -542,24 +554,6 @@ async function duplicateWorkout(summary: WorkoutSummary) {
   } catch (error) {
     console.error("Error duplicating workout:", error);
     showError(t("workout.duplicateError"));
-  }
-}
-
-/**
- * Format workout date for display
- */
-function formatWorkoutDate(date: DateLike): string {
-  const workoutDate = new Date(date);
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  if (workoutDate.toDateString() === today.toDateString()) {
-    return t("common.today");
-  } else if (workoutDate.toDateString() === yesterday.toDateString()) {
-    return t("common.yesterday");
-  } else {
-    return d(workoutDate, "short");
   }
 }
 

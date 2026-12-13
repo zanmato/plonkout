@@ -285,6 +285,7 @@
     "food": "Mat"
   },
   "common": {
+    "undo": "Ångra",
     "cancel": "Avbryt",
     "loading": "Laddar...",
     "today": "Idag",
@@ -366,6 +367,7 @@
     "skipped": "Överhoppat",
     "inProgress": "Pågår",
     "week": "Vecka {week}",
+    "weekDay": "Vecka {week}, dag {day}",
     "day": "Dag {day}",
     "to": "till",
     "exerciseCount": "{count} övning | {count} övningar",
@@ -379,6 +381,7 @@
     "finishWorkout": "Avsluta passet",
     "loadError": "Kunde inte ladda programmet",
     "startError": "Kunde inte starta passet",
+    "skippedSession": "Hoppade över {label}",
     "skipError": "Kunde inte hoppa över passet",
     "putBackError": "Kunde inte lägga tillbaka passet",
     "comparison": {

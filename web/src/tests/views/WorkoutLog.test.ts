@@ -216,18 +216,24 @@ describe("WorkoutLog.vue", () => {
       await flushPromises();
     });
 
-    it("formats dates correctly", () => {
-      const vm = wrapper.vm;
-      const today = new Date();
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const otherDate = new Date("2024-01-15");
+    it("names recent days and gives the start time", async () => {
+      const at = (daysAgo: number, hour: number) => {
+        const date = new Date();
+        date.setDate(date.getDate() - daysAgo);
+        date.setHours(hour, 30, 0, 0);
+        return date;
+      };
+      backend.seed({ workouts: [
+        { name: "Morning", started: at(0, 7), ended: at(0, 8), exercises: [] },
+        { name: "Older", started: at(2, 18), ended: at(2, 19), exercises: [] },
+      ] });
+      wrapper = createWrapper();
+      await flushPromises();
 
-      expect(vm.formatWorkoutDate(today)).toBe("Today");
-      expect(vm.formatWorkoutDate(yesterday)).toBe("Yesterday");
-      // formatWorkoutDate uses i18n d() function with "short" format
-      // which returns "Jan 15, 2024" not "1/15/2024"
-      expect(vm.formatWorkoutDate(otherDate)).toBe("Jan 15, 2024");
+      const when = wrapper.findAll('[data-testid="workout-when"]').map((w) => w.text().replace(/\s+/g, " "));
+      expect(when[0]).toMatch(/^Today\s?7:30\s?AM$/);
+      expect(when[1]).toMatch(/^2 days ago\s?6:30\s?PM$/);
+      expect(wrapper.findAll('[data-testid="workout-duration"]')[0]!.text()).toContain("1h");
     });
 
     it("formats duration correctly", () => {
@@ -418,7 +424,7 @@ describe("WorkoutLog.vue", () => {
       expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("Nothing logged");
       await wrapper.find('[data-testid="week-day-0"]').trigger("click");
       expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("Arms 7");
-      expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("4 sets · heavy");
+      expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("4 sets, heavy");
       // A past day without training says so, a day ahead says nothing
       await wrapper.find('[data-testid="week-day-1"]').trigger("click");
       expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("Rest day");
@@ -455,7 +461,7 @@ describe("WorkoutLog.vue", () => {
       const day = wrapper.find('[data-testid="graph-day-2026-12-02"]');
       await day.trigger("click");
       expect(wrapper.find('[data-testid="day-detail-title"]').text()).toBe("Arms 2");
-      expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("4 sets · light");
+      expect(wrapper.find('[data-testid="day-detail-body"]').text()).toBe("4 sets, light");
       expect(mockPush).not.toHaveBeenCalled();
       await day.trigger("click");
       const id = backend.workouts.find((w) => w.name === "Arms 2")!.id;

@@ -1,4 +1,11 @@
+import type { ToastMessageOptions } from "primevue/toast";
 import { useToast as usePrimeToast } from "primevue/usetoast";
+
+/** The detail of an undo toast */
+export interface UndoDetail {
+  text: string;
+  onUndo: () => void;
+}
 
 export function useToast() {
   const toast = usePrimeToast();
@@ -35,7 +42,22 @@ export function useToast() {
     });
   };
 
+  /**
+   * A done thing that can be taken back, with an Undo button. App.vue shows
+   * the "undo" group with that button.
+   */
+  const showUndo = (message: string, onUndo: () => void) => {
+    const entry: ToastMessageOptions = {
+      severity: "secondary",
+      group: "undo",
+      detail: { text: message, onUndo } satisfies UndoDetail,
+      life: 6000,
+    };
+    toast.add(entry);
+  };
+
   return {
+    showUndo,
     showSuccess,
     showError,
     showWarning,

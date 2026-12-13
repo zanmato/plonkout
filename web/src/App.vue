@@ -32,6 +32,26 @@
 
     <!-- Toast notifications -->
     <VoltToast />
+    <!-- Something just done, with a way to take it back -->
+    <VoltToast group="undo">
+      <template #message="{ message }">
+        <div class="flex-auto flex items-center justify-between gap-3" data-testid="undo-toast">
+          <span>{{ message.detail.text }}</span>
+          <NeoButton
+            variant="secondary"
+            size="sm"
+            class="shrink-0"
+            data-testid="undo-toast-button"
+            @click="undo(message)"
+          >
+            <template #icon>
+              <span class="material-icons text-base!">undo</span>
+            </template>
+            {{ t("common.undo") }}
+          </NeoButton>
+        </div>
+      </template>
+    </VoltToast>
 
     <!-- Docked at the bottom of the screen, its height kept in --dock-height -->
     <div v-if="showTabs" ref="dock" class="fixed inset-x-0 bottom-0 z-30" data-testid="app-dock">
@@ -76,8 +96,19 @@ import { followVisualViewport } from "@/utils/viewport";
 import RestBar from "@/components/RestBar.vue";
 import { setRestNotificationText } from "@/composables/useRestTimer";
 import VoltToast from "@/volt/Toast.vue";
+import NeoButton from "@/components/NeoButton.vue";
+import { useToast as usePrimeToast } from "primevue/usetoast";
+import type { ToastMessageOptions } from "primevue/toast";
+import type { UndoDetail } from "@/composables/useToast";
 
 const { t, locale } = useI18n();
+const primeToast = usePrimeToast();
+
+/** Takes back what an undo toast reported and closes it */
+function undo(message: ToastMessageOptions) {
+  (message.detail as UndoDetail).onUndo();
+  primeToast.remove(message);
+}
 const currentTheme = ref<Theme>("system");
 const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
 

@@ -197,13 +197,9 @@
           <template v-else-if="!selected.future">{{ t("log.restDay") }}</template>
         </div>
       </div>
-      <span
-        v-if="detailBody"
-        class="shrink-0 bg-purple-300 text-black border-2 border-nb-border rounded-md px-2 py-0.5 text-xs font-semibold shadow-brutal-sm"
-        data-testid="day-detail-body"
-      >
+      <NeoBadge v-if="detailBody" tone="accent" data-testid="day-detail-body">
         {{ detailBody }}
-      </span>
+      </NeoBadge>
     </div>
   </section>
 </template>
@@ -211,6 +207,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import NeoBadge from "@/components/NeoBadge.vue";
 import { setsLevel, type GraphDay, type TrainingGraph } from "@/utils/trainingGraph";
 
 const props = defineProps<{
@@ -281,7 +278,7 @@ function pick(day: GraphDay) {
   selectedKey.value = day.key;
 }
 
-const intensityWord = (day: GraphDay) => (day.intensity ? ` · ${t(`log.intensityWord.${day.intensity}`)}` : "");
+const intensityWord = (day: GraphDay) => (day.intensity ? `, ${t(`log.intensityWord.${day.intensity}`)}` : "");
 
 // The tallest bar, in px, for the busiest of the 12 weeks
 const BAR_MAX = 32;

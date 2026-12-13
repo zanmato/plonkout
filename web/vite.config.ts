@@ -3,10 +3,30 @@ import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import vueDevTools from "vite-plugin-vue-devtools";
+import { readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
+import type { Plugin } from "vite";
+import { dumbbellSvg } from "./src/utils/dumbbellShape";
+
+/**
+ * The splash: the dumbbell loader drawn into index.html, so it shows and
+ * sweeps before any JavaScript has loaded. Vue replaces it when it mounts.
+ */
+function splash(): Plugin {
+  return {
+    name: "plonkout-splash",
+    transformIndexHtml(html) {
+      const css = readFileSync(fileURLToPath(new URL("./src/assets/css/loader.css", import.meta.url)), "utf8");
+      return html
+        .replace("<!-- splash-style -->", `<style>${css}</style>`)
+        .replace("<!-- splash -->", dumbbellSvg(120));
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
+    splash(),
     vue(),
     vueDevTools(),
     tailwindcss(),

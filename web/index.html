@@ -27,6 +27,32 @@
       rel="stylesheet"
     />
     <title>Plonkout</title>
+    <!--
+      The theme before anything paints, so a dark phone never flashes white.
+      The same rule as applyTheme in App.vue, from the same stored prefs.
+    -->
+    <script>
+      try {
+        var theme = JSON.parse(localStorage.getItem("plonkout.prefs") || "{}").theme;
+        if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.classList.add("dark");
+        }
+      } catch (e) {}
+    </script>
+    <!-- splash-style -->
+    <style>
+      .pk-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #ffffff;
+      }
+      .dark .pk-splash {
+        background: #0a0a0a;
+      }
+    </style>
     <meta
       http-equiv="Cache-Control"
       content="max-age=0, no-cache, no-store, must-revalidate"
@@ -35,7 +61,12 @@
     <meta http-equiv="Expires" content="0" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- Shown until the app mounts in its place -->
+      <div class="pk-splash" role="status" aria-label="Plonkout">
+        <!-- splash -->
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -184,7 +184,8 @@
                 <div class="font-medium">
                   {{ t("settings.dataManagement.export") }}
                 </div>
-                <div class="text-sm text-gray-600 dark:text-gray-400">
+                <!-- The button is light grey in both themes -->
+                <div class="text-sm text-zinc-700">
                   {{ t("settings.dataManagement.exportDescription") }}
                 </div>
               </div>

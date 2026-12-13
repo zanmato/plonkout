@@ -290,6 +290,7 @@
     "food": "Food"
   },
   "common": {
+    "undo": "Undo",
     "cancel": "Cancel",
     "loading": "Loading...",
     "today": "Today",
@@ -371,6 +372,7 @@
     "skipped": "Skipped",
     "inProgress": "In progress",
     "week": "Week {week}",
+    "weekDay": "Week {week}, day {day}",
     "day": "Day {day}",
     "to": "to",
     "exerciseCount": "{count} exercise | {count} exercises",
@@ -384,6 +386,7 @@
     "finishWorkout": "Finish workout",
     "loadError": "Error loading the plan",
     "startError": "Could not start the session",
+    "skippedSession": "Skipped {label}",
     "skipError": "Could not skip the session",
     "putBackError": "Could not put the session back",
     "comparison": {

@@ -67,20 +67,15 @@
 
         <!-- Next up -->
         <NeoPanel v-if="nextUp" data-testid="next-up">
-          <div class="flex items-start justify-between gap-3 mb-1">
-            <span
-              class="bg-purple-500 text-white border-2 border-nb-border rounded-md px-2.5 py-1 text-xs font-bold uppercase shadow-brutal-sm"
-            >
+          <div class="flex items-center justify-between gap-3 min-h-6">
+            <span class="text-xs font-bold text-purple-700 dark:text-purple-300">
               {{ t("plan.nextUp") }}
             </span>
-            <span
-              v-if="nextUp.status === 'in_progress'"
-              class="bg-yellow-300 text-black border-2 border-nb-border rounded-md px-2.5 py-1 text-xs font-bold shadow-brutal-sm"
-            >
+            <NeoBadge v-if="nextUp.status === 'in_progress'" tone="accent">
               {{ t("plan.inProgress") }}
-            </span>
+            </NeoBadge>
           </div>
-          <h3 class="mt-3 text-2xl font-bold text-black dark:text-white break-words">
+          <h3 class="mt-2 text-2xl font-bold text-black dark:text-white break-words">
             {{ nextUp.label }}
           </h3>
           <!-- Intensity sits with the week and day, so a long name cannot push it around -->
@@ -89,15 +84,12 @@
             class="mt-1 flex items-center gap-2 flex-wrap text-sm text-black dark:text-white"
             data-testid="session-sub"
           >
-            <span
+            <NeoBadge
               v-if="nextUp.intensity"
-              :class="[
-                'border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold',
-                intensityClass(nextUp.intensity),
-              ]"
-            >
-              {{ t(`exercise.intensity.${nextUp.intensity}`) }}
-            </span>
+              :tone="nextUp.intensity"
+              :labels="intensityLabels"
+              :shown="t(`exercise.intensity.${nextUp.intensity}`)"
+            />
             <span v-if="sessionMeta(nextUp)" class="opacity-70">{{ sessionMeta(nextUp) }}</span>
           </div>
           <p
@@ -113,12 +105,14 @@
             class="mt-4"
           />
 
+          <!-- Keyed, so the next session does not open with the skip form -->
           <SessionActions
+            :key="nextUp.id"
             :status="nextUp.status"
             :busy="busy"
             class="mt-5"
             @start="start(nextUp.id)"
-            @skip="skip(nextUp.id, $event)"
+            @skip="skip(nextUp, $event)"
           />
         </NeoPanel>
 
@@ -153,15 +147,12 @@
                   {{ session.label }}
                 </div>
                 <div class="mt-0.5 flex items-center gap-2 flex-wrap text-xs text-black dark:text-white" data-testid="session-sub">
-                  <span
+                  <NeoBadge
                     v-if="session.intensity"
-                    :class="[
-                      'border-2 border-nb-border rounded-full px-2 py-0.5 text-xs font-bold',
-                      intensityClass(session.intensity),
-                    ]"
-                  >
-                    {{ t(`exercise.intensity.${session.intensity}`) }}
-                  </span>
+                    :tone="session.intensity"
+                    :labels="intensityLabels"
+                    :shown="t(`exercise.intensity.${session.intensity}`)"
+                  />
                   <span class="opacity-70">{{
                     [
                       sessionMeta(session),
@@ -172,7 +163,7 @@
                       ),
                     ]
                       .filter(Boolean)
-                      .join(" · ")
+                      .join(", ")
                   }}</span>
                 </div>
               </div>
@@ -199,7 +190,7 @@
                 :busy="busy"
                 class="mt-4"
                 @start="start(session.id)"
-                @skip="skip(session.id, $event)"
+                @skip="skip(session, $event)"
               />
             </div>
           </div>
@@ -218,11 +209,7 @@
               {{ t("plan.done") }}
             </span>
             <span class="flex items-center gap-2">
-              <span
-                class="bg-purple-300 text-black px-3 py-1 border-2 border-nb-border rounded-md text-xs font-semibold shadow-brutal-sm"
-              >
-                {{ done.length }}
-              </span>
+              <NeoBadge tone="accent">{{ done.length }}</NeoBadge>
               <span
                 class="material-icons text-black dark:text-white transition-transform duration-200"
                 :class="{ 'rotate-180': showDone }"
@@ -255,29 +242,21 @@
                           : "",
                       ]
                         .filter(Boolean)
-                        .join(" · ")
+                        .join(", ")
                     }}
                   </div>
                 </div>
 
-                <span
+                <NeoBadge
                   v-if="session.status === 'completed' && session.comparison"
-                  :class="[
-                    'shrink-0 border-2 border-nb-border rounded-md px-2.5 py-1 text-xs font-bold text-black shadow-brutal-sm',
-                    compliance(session).met === compliance(session).total
-                      ? 'bg-green-400'
-                      : 'bg-amber-300',
-                  ]"
+                  :tone="compliance(session).met === compliance(session).total ? 'success' : 'warning'"
                   data-testid="compliance-chip"
                 >
                   {{ t("plan.targetsMet", { ...compliance(session) }) }}
-                </span>
-                <span
-                  v-else-if="session.status === 'skipped'"
-                  class="shrink-0 bg-nb-overlay text-black border-2 border-nb-border rounded-md px-2.5 py-1 text-xs font-bold dark:bg-zinc-800 dark:text-white"
-                >
+                </NeoBadge>
+                <NeoBadge v-else-if="session.status === 'skipped'">
                   {{ t("plan.skipped") }}
-                </span>
+                </NeoBadge>
               </div>
 
               <div
@@ -343,13 +322,16 @@ import type {
   QueueEntry,
 } from "@/types/domain";
 import DumbbellLoader from "@/components/DumbbellLoader.vue";
+import NeoBadge from "@/components/NeoBadge.vue";
+
+const INTENSITIES: Intensity[] = ["heavy", "light"];
 
 const router = useRouter();
 const { t, d } = useI18n();
 
 // The sheet on connecting an assistant
 const connectOpen = ref(false);
-const { showError } = useToast();
+const { showError, showUndo } = useToast();
 const { weightUnit } = useUnits();
 const { start, starting } = usePlanSession();
 
@@ -435,22 +417,20 @@ async function loadDetail() {
 }
 
 /**
- * "Week 3 · Day A", or empty when the plan does not number its sessions
+ * "Week 3, day A", or empty when the plan does not number its sessions
  */
 function sessionMeta(session: PlannedSession): string {
-  return [
-    session.week !== null ? t("plan.week", { week: session.week }) : "",
-    session.day ? t("plan.day", { day: session.day }) : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  if (session.week !== null && session.day) {
+    return t("plan.weekDay", { week: session.week, day: session.day });
+  }
+  if (session.week !== null) return t("plan.week", { week: session.week });
+  return session.day ? t("plan.day", { day: session.day }) : "";
 }
 
-function intensityClass(intensity: Intensity): string {
-  return intensity === "heavy"
-    ? "bg-red-400 text-black"
-    : "bg-sky-300 text-black";
-}
+/** Both intensity labels, so the badge keeps one width in either language */
+const intensityLabels = computed(() =>
+  INTENSITIES.map((intensity) => t(`exercise.intensity.${intensity}`)),
+);
 
 function compliance(session: PlannedSession): Compliance {
   return session.comparison
@@ -466,11 +446,13 @@ function toggle(id: Id) {
   }
 }
 
-async function skip(id: Id, reason: string) {
+async function skip(session: PlannedSession, reason: string) {
   updating.value = true;
   try {
-    await skipSession(id, reason);
+    await skipSession(session.id, reason);
     await load();
+    // The next session takes its place, so say what happened
+    showUndo(t("plan.skippedSession", { label: session.label }), () => putBack(session.id));
   } catch (error) {
     console.error("Error skipping session:", error);
     showError(t("plan.skipError"));
