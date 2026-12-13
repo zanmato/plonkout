@@ -261,6 +261,13 @@
       "description": "Where the weeks on the Log tab start.",
       "monday": "Monday",
       "sunday": "Sunday"
+    },
+    "clock": "Time format",
+    "clockExample": "Times show as {time}",
+    "clocks": {
+      "auto": "Automatic",
+      "12": "12 hour",
+      "24": "24 hour"
     }
   },
   "templates": {

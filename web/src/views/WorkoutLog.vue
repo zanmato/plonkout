@@ -156,10 +156,10 @@
               <div class="flex justify-between items-center gap-3 h-9">
                 <div class="flex items-baseline gap-2 min-w-0" data-testid="workout-when">
                   <span class="text-[13px] font-bold text-purple-700 dark:text-purple-300 whitespace-nowrap">
-                    {{ relativeDay(new Date(item.started), now, locale) }}
+                    {{ relativeDay(new Date(item.started), now, formatLocale) }}
                   </span>
                   <span class="text-xs font-bold opacity-70 tabular-nums">
-                    {{ startTime(new Date(item.started), locale) }}
+                    {{ startTime(new Date(item.started), formatLocale) }}
                   </span>
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
@@ -235,6 +235,7 @@ import { usePlanSession } from "@/composables/usePlanSession";
 import { copyExercise } from "@/utils/copyExercise";
 import { parseDuration } from "@/utils/sets";
 import { relativeDay, startTime } from "@/utils/relativeDate";
+import { useFormatLocale } from "@/composables/useFormatLocale";
 import { useToast } from "@/composables/useToast";
 import { useUnits } from "@/composables/useUnits";
 import NeoButton from "@/components/NeoButton.vue";
@@ -291,7 +292,8 @@ interface ExerciseRow {
 }
 
 const router = useRouter();
-const { t, d, locale } = useI18n();
+const { t, d } = useI18n();
+const { formatLocale } = useFormatLocale();
 /** Today, for the relative dates on the cards */
 const now = ref(new Date());
 const { showError } = useToast();

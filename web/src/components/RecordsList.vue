@@ -91,6 +91,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useFormatLocale } from "@/composables/useFormatLocale";
 import NeoPanel from "@/components/NeoPanel.vue";
 import { getRecords, getSetting } from "@/api/data";
 import { useUnits } from "@/composables/useUnits";
@@ -98,7 +99,8 @@ import type { Records, RepRecord } from "@/types/domain";
 import DumbbellLoader from "@/components/DumbbellLoader.vue";
 
 const emit = defineEmits<{ (e: "open", exerciseName: string): void }>();
-const { t, locale } = useI18n();
+const { t } = useI18n();
+const { formatLocale } = useFormatLocale();
 const { weightUnit } = useUnits();
 
 const ALL = "all";
@@ -128,7 +130,7 @@ function inYear(record: RepRecord): boolean {
 function formatDate(date: string): string {
   const options: Intl.DateTimeFormatOptions =
     year.value === ALL ? { month: "short", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" };
-  return new Intl.DateTimeFormat(locale.value, options).format(new Date(date));
+  return new Intl.DateTimeFormat(formatLocale.value, options).format(new Date(date));
 }
 
 const toCell = (record: RepRecord | undefined): Cell | null =>

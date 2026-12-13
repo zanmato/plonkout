@@ -1,18 +1,21 @@
 /**
- * Preferences that belong to one device rather than the account: the theme
- * and the language. They are needed before anyone is signed in, and a phone
+ * Preferences that belong to one device rather than the account: the theme,
+ * the language and the clock. They are needed before anyone is signed in, and a phone
  * and a laptop may well want different ones.
  */
 export type Theme = "light" | "dark" | "system";
+/** 12 or 24 hour time, or the region's own */
+export type Clock = "auto" | "12" | "24";
 
 const KEY = "plonkout.prefs";
 
 interface Prefs {
   theme: Theme;
   locale: string;
+  clock: Clock;
 }
 
-const defaults: Prefs = { theme: "system", locale: "en" };
+const defaults: Prefs = { theme: "system", locale: "en", clock: "auto" };
 
 function read(): Prefs {
   try {

@@ -207,6 +207,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useFormatLocale } from "@/composables/useFormatLocale";
 import NeoBadge from "@/components/NeoBadge.vue";
 import { setsLevel, type GraphDay, type TrainingGraph } from "@/utils/trainingGraph";
 
@@ -214,7 +215,8 @@ const props = defineProps<{
   graph: TrainingGraph;
 }>();
 const emit = defineEmits<{ (e: "open", workoutId: string): void }>();
-const { t, locale } = useI18n();
+const { t } = useI18n();
+const { formatLocale } = useFormatLocale();
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 const MODES = ["sets", "intensity"] as const;
@@ -305,9 +307,9 @@ function dayAria(day: GraphDay): string {
 }
 
 const longDate = (date: Date) =>
-  new Intl.DateTimeFormat(locale.value, { weekday: "short", month: "short", day: "numeric" }).format(date);
-const shortDate = (date: Date) => new Intl.DateTimeFormat(locale.value, { month: "short", day: "numeric" }).format(date);
-const monthName = (date: Date) => new Intl.DateTimeFormat(locale.value, { month: "short" }).format(date);
+  new Intl.DateTimeFormat(formatLocale.value, { weekday: "short", month: "short", day: "numeric" }).format(date);
+const shortDate = (date: Date) => new Intl.DateTimeFormat(formatLocale.value, { month: "short", day: "numeric" }).format(date);
+const monthName = (date: Date) => new Intl.DateTimeFormat(formatLocale.value, { month: "short" }).format(date);
 
 /** A month's name over the first week that starts in it */
 function monthLabel(index: number): string {

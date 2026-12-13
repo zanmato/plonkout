@@ -38,6 +38,26 @@
           />
         </div>
 
+        <!-- Clock, the region's own unless picked -->
+        <div class="mb-6">
+          <h3 class="text-xl font-semibold text-black dark:text-white mb-2">
+            {{ t("settings.clock") }}
+          </h3>
+          <SelectButton
+            :model-value="clock"
+            :options="clockOptions"
+            optionLabel="label"
+            optionValue="value"
+            :allow-empty="false"
+            class="w-full"
+            data-testid="clock-setting"
+            @update:model-value="setClock"
+          />
+          <p class="mt-2 text-sm text-zinc-700 dark:text-zinc-300">
+            {{ t("settings.clockExample", { time: clockExample }) }}
+          </p>
+        </div>
+
         <!-- Weight Unit Setting -->
         <div class="mb-6">
           <h3 class="text-xl font-semibold text-black dark:text-white mb-2">
@@ -207,6 +227,7 @@ import {
   exportAll,
 } from "@/api/data";
 import { getLocalPref, setLocalPref, type Theme } from "@/utils/localPrefs";
+import { setClock, useFormatLocale } from "@/composables/useFormatLocale";
 import { useToast } from "@/composables/useToast";
 import type { DominantArm } from "@/utils/plan";
 import type { WeekStart } from "@/utils/trainingGraph";
@@ -249,6 +270,17 @@ const languageOptions = ref([
   { value: "de", label: t("settings.languages.de") },
   { value: "es", label: t("settings.languages.es") },
 ]);
+
+const { formatLocale, clock } = useFormatLocale();
+const clockOptions = computed(() => [
+  { value: "auto", label: t("settings.clocks.auto") },
+  { value: "12", label: t("settings.clocks.12") },
+  { value: "24", label: t("settings.clocks.24") },
+]);
+/** Evening, where 12 and 24 hour times differ */
+const clockExample = computed(() =>
+  new Intl.DateTimeFormat(formatLocale.value, { timeStyle: "short" }).format(new Date(2000, 0, 1, 18, 30)),
+);
 
 const themeOptions = ref([
   { value: "light", label: t("settings.themes.light") },

@@ -256,6 +256,13 @@
       "description": "Där veckorna under Logg börjar.",
       "monday": "Måndag",
       "sunday": "Söndag"
+    },
+    "clock": "Tidsformat",
+    "clockExample": "Tider visas som {time}",
+    "clocks": {
+      "auto": "Automatiskt",
+      "12": "12 timmar",
+      "24": "24 timmar"
     }
   },
   "templates": {
