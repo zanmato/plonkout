@@ -216,7 +216,7 @@ describe("WorkoutLog.vue", () => {
       await flushPromises();
     });
 
-    it("names recent days and gives the start time", async () => {
+    it("gives the weekday, the date and the start time", async () => {
       const at = (daysAgo: number, hour: number) => {
         const date = new Date();
         date.setDate(date.getDate() - daysAgo);
@@ -231,8 +231,9 @@ describe("WorkoutLog.vue", () => {
       await flushPromises();
 
       const when = wrapper.findAll('[data-testid="workout-when"]').map((w) => w.text().replace(/\s+/g, " "));
-      expect(when[0]).toMatch(/^Today\s?7:30\s?AM$/);
-      expect(when[1]).toMatch(/^2 days ago\s?6:30\s?PM$/);
+      const day = (date: Date) => new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" }).format(date);
+      expect(when[0]).toMatch(new RegExp(`^${day(at(0, 7))}\\s?7:30\\sAM$`));
+      expect(when[1]).toMatch(new RegExp(`^${day(at(2, 18))}\\s?6:30\\sPM$`));
       expect(wrapper.findAll('[data-testid="workout-duration"]')[0]!.text()).toContain("1h");
     });
 

@@ -6,20 +6,76 @@ import vueDevTools from "vite-plugin-vue-devtools";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import type { Plugin } from "vite";
-import { dumbbellSvg } from "./src/utils/dumbbellShape";
+import { appleSplashScreenSizes, type AppleDeviceSize } from "@vite-pwa/assets-generator/config";
+import sharp from "sharp";
+import { dumbbellStill, dumbbellSvg } from "./src/utils/dumbbellShape";
+
+/** The splash's backgrounds, as in index.html */
+const SPLASH_BACKGROUND = { light: "#ffffff", dark: "#0a0a0a" } as const;
+/** The dumbbell's size on the splash, in CSS pixels */
+const SPLASH_SIZE = 120;
+
+/** Every iPhone and iPad screen once, upright, since the app only is */
+const launchScreens = [
+  ...new Map(
+    (Object.values(appleSplashScreenSizes) as AppleDeviceSize[]).map((size) => [`${size.width}x${size.height}@${size.scaleFactor}`, size]),
+  ).values(),
+].flatMap((size) =>
+  (["light", "dark"] as const).map((theme) => ({
+    ...size,
+    theme,
+    file: `splash/launch-${theme}-${size.width}x${size.height}.png`,
+  })),
+);
 
 /**
  * The splash: the dumbbell loader drawn into index.html, so it shows and
  * sweeps before any JavaScript has loaded. Vue replaces it when it mounts.
+ *
+ * A web app on an iPhone's home screen shows a launch image before the page
+ * paints at all, so the build also draws the splash's first frame as one,
+ * for every screen size, in light and dark.
  */
 function splash(): Plugin {
+  let building = false;
   return {
     name: "plonkout-splash",
+    configResolved(config) {
+      building = config.command === "build";
+    },
     transformIndexHtml(html) {
       const css = readFileSync(fileURLToPath(new URL("./src/assets/css/loader.css", import.meta.url)), "utf8");
+      const links = building
+        ? launchScreens
+            .map(
+              (screen) =>
+                `<link rel="apple-touch-startup-image" href="/${screen.file}" media="screen and ` +
+                `(device-width: ${screen.width / screen.scaleFactor}px) and (device-height: ${screen.height / screen.scaleFactor}px) and ` +
+                `(-webkit-device-pixel-ratio: ${screen.scaleFactor}) and (orientation: portrait) and ` +
+                `(prefers-color-scheme: ${screen.theme})">`,
+            )
+            .join("\n    ")
+        : "";
       return html
         .replace("<!-- splash-style -->", `<style>${css}</style>`)
-        .replace("<!-- splash -->", dumbbellSvg(120));
+        .replace("<!-- splash -->", dumbbellSvg(SPLASH_SIZE))
+        .replace("<!-- launch-screens -->", links);
+    },
+    async generateBundle() {
+      if (!building) return;
+      await Promise.all(
+        launchScreens.map(async (screen) => {
+          const size = SPLASH_SIZE * screen.scaleFactor;
+          const source = await sharp(Buffer.from(dumbbellStill(size))).png().toBuffer();
+          const png = await sharp({
+            create: { width: screen.width, height: screen.height, channels: 3, background: SPLASH_BACKGROUND[screen.theme] },
+          })
+            .composite([{ input: source, gravity: "center" }])
+            .png({ compressionLevel: 9 })
+            .toBuffer();
+          this.emitFile({ type: "asset", fileName: screen.file, source: png });
+        }),
+      );
     },
   };
 }
@@ -64,6 +120,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
+        // iOS reads the launch images when the app is added to the home screen
+        globIgnores: ["splash/**"],
         // Server routes (/api, /oauth, /.well-known, /mcp) must never be answered by the service worker.
         navigateFallback: null,
         runtimeCaching: [

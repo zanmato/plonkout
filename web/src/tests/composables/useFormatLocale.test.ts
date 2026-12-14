@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { deviceRegion, formatLocale } from "@/composables/useFormatLocale";
-import { startTime } from "@/utils/relativeDate";
+import { startTime } from "@/utils/dateFormat";
 
 const evening = new Date(2026, 11, 4, 18, 30);
 

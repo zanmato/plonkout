@@ -3,16 +3,20 @@
     class="bg-white border-3 border-nb-border rounded-xl p-3 shadow-brutal-sm text-black dark:bg-zinc-700 dark:text-white"
     data-testid="training-card"
   >
-    <!-- Two pages side by side, swiped with scroll snap -->
+    <!--
+      Two pages side by side, swiped with scroll snap. The pager reaches 4px past
+      the card's padding, and the pages pad back in, so a selected day's ring
+      is not clipped at the edge
+    -->
     <div
       ref="pager"
-      class="flex overflow-x-auto snap-x snap-mandatory overscroll-x-contain no-scrollbar"
+      class="flex overflow-x-auto snap-x snap-mandatory overscroll-x-contain no-scrollbar -mx-1"
       data-testid="training-pages"
       @scroll.passive="onScroll"
     >
       <!-- Page 1: this week -->
       <div
-        class="w-full shrink-0 snap-start flex flex-col justify-between gap-3 pr-1"
+        class="w-full shrink-0 snap-start flex flex-col justify-between gap-3 px-1"
         :aria-label="t('log.thisWeek')"
         data-testid="page-week"
       >
@@ -81,7 +85,7 @@
       </div>
 
       <!-- Page 2: the last 4 months -->
-      <div class="w-full shrink-0 snap-start pl-1" :aria-label="t('log.lastMonths')" data-testid="page-months">
+      <div class="w-full shrink-0 snap-start px-1" :aria-label="t('log.lastMonths')" data-testid="page-months">
         <div class="flex items-center justify-between gap-2 h-7">
           <span class="font-bold truncate">{{ t("log.since", { count: graph.total, month: monthName(graph.weeks[0]!.start) }, graph.total) }}</span>
           <div role="radiogroup" class="flex shrink-0 border-2 border-nb-border rounded-md shadow-brutal-sm overflow-hidden">
@@ -208,6 +212,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useFormatLocale } from "@/composables/useFormatLocale";
+import { weekdayDate } from "@/utils/dateFormat";
 import NeoBadge from "@/components/NeoBadge.vue";
 import { setsLevel, type GraphDay, type TrainingGraph } from "@/utils/trainingGraph";
 
@@ -306,8 +311,7 @@ function dayAria(day: GraphDay): string {
   return [longDate(day.date), state, day.today ? t("common.today") : ""].filter(Boolean).join(", ");
 }
 
-const longDate = (date: Date) =>
-  new Intl.DateTimeFormat(formatLocale.value, { weekday: "short", month: "short", day: "numeric" }).format(date);
+const longDate = (date: Date) => weekdayDate(date, formatLocale.value);
 const shortDate = (date: Date) => new Intl.DateTimeFormat(formatLocale.value, { month: "short", day: "numeric" }).format(date);
 const monthName = (date: Date) => new Intl.DateTimeFormat(formatLocale.value, { month: "short" }).format(date);
 

@@ -42,3 +42,28 @@ export function dumbbellSvg(size: number): string {
     `<g transform="rotate(45)"><g class="fill">${rects}</g></g>${dots}</svg>`
   );
 }
+
+/** The loader's colours, as in loader.css */
+const DIM = [0x8b, 0x5c, 0xf6] as const;
+const LIT = [0xf3, 0xe8, 0xff] as const;
+/** Where the sweep starts, as loader.css's first keyframe */
+const FIRST_POS = -0.2;
+
+/**
+ * The loader's first frame as a standalone SVG, for still images such as
+ * iOS's launch screen, which then hands over to the splash without a jump.
+ * The same sums as loader.css, at the start of the sweep.
+ */
+export function dumbbellStill(size: number): string {
+  const rects = RECTS.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/>`).join("");
+  const dots = DOTS.map(([cx, cy, y]) => {
+    const k = Math.max(0, 1 - Math.abs(FIRST_POS - y) * 4);
+    const [r, g, b] = DIM.map((dim, i) => Math.round(dim + (LIT[i]! - dim) * k));
+    const opacity = (0.45 + 0.55 * k).toFixed(3);
+    return `<circle cx="${cx}" cy="${cy}" r="${(4.3 * (0.8 + 0.3 * k)).toFixed(2)}" fill="rgb(${r},${g},${b})" fill-opacity="${opacity}"/>`;
+  }).join("");
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW_BOX}" width="${size}" height="${size}">` +
+    `<g transform="rotate(45)" fill="#000">${rects}</g>${dots}</svg>`
+  );
+}

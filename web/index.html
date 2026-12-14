@@ -27,6 +27,11 @@
       rel="stylesheet"
     />
     <title>Plonkout</title>
+    <!-- Standalone on iOS, with launch images the build draws from the splash -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Plonkout" />
+    <!-- launch-screens -->
     <!--
       The theme before anything paints, so a dark phone never flashes white.
       The same rule as applyTheme in App.vue, from the same stored prefs.
