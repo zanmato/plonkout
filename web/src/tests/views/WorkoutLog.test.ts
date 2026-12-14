@@ -475,6 +475,53 @@ describe("WorkoutLog.vue", () => {
       expect(wrapper.find('[data-testid="legend"]').text()).toContain("Heavy");
     });
 
+    it("says a single intensity once, by the workout's name", async () => {
+      backend.seed({ workouts: [
+        { name: "Heavy day", started: new Date(2026, 11, 10, 17), exercises: [
+          { name: "Wrist Curl", intensity: "heavy", sets: [{ weight: 30, reps: 3 }] },
+          { name: "Side Pressure", intensity: "heavy", sets: [{ weight: 35, reps: 3 }] },
+        ] },
+        { name: "Plain day", started: new Date(2026, 11, 9, 17), exercises: [
+          { name: "Plank", sets: [{ time: "1:00" }] },
+        ] },
+      ] });
+      wrapper = mount(WorkoutLog, { attachTo: document.body });
+      await flushPromises();
+
+      const card = (name: string) => wrapper.findAll(".cursor-pointer").find((c) => c.text().includes(name))!;
+      const badge = card("Heavy day").find('[data-testid="workout-intensity"]');
+      expect(badge.text()).toBe("Heavy");
+      expect(badge.classes()).toContain("bg-red-400");
+      expect(card("Heavy day").find('[data-testid="exercise-group-heavy"] .bg-red-400').exists()).toBe(false);
+      expect(card("Heavy day").findAll('[data-testid="exercise-row"]')).toHaveLength(2);
+      expect(card("Plain day").find('[data-testid="workout-intensity"]').exists()).toBe(false);
+      expect(card("Plain day").find('[data-testid="exercise-group-none"]').classes()).not.toContain("border-t-2");
+    });
+
+    it("heads heavy and light groups in a mixed workout", async () => {
+      backend.seed({ workouts: [
+        { name: "Mixed day", started: new Date(2026, 11, 10, 17), exercises: [
+          { name: "Hammer Curl", intensity: "light", sets: [{ weight: 15, reps: 12 }] },
+          { name: "Plank", sets: [{ time: "1:00" }] },
+          { name: "Side Pressure", intensity: "heavy", sets: [{ weight: 35, reps: 3 }] },
+        ] },
+      ] });
+      wrapper = mount(WorkoutLog, { attachTo: document.body });
+      await flushPromises();
+
+      const card = wrapper.findAll(".cursor-pointer").find((c) => c.text().includes("Mixed day"))!;
+      expect(card.find('[data-testid="workout-intensity"]').exists()).toBe(false);
+      const groups = card.findAll('[data-testid^="exercise-group-"]');
+      expect(groups.map((group) => group.attributes("data-testid"))).toEqual([
+        "exercise-group-heavy",
+        "exercise-group-light",
+        "exercise-group-none",
+      ]);
+      expect(groups[0]!.find(".bg-red-400").text()).toBe("Heavy");
+      expect(groups[1]!.find(".bg-sky-300").text()).toBe("Light");
+      expect(groups[2]!.text()).toContain("Plank");
+    });
+
     it("lists exercises with their intensity, top set and records, and folds a month", async () => {
       seedWeeks();
       wrapper = mount(WorkoutLog, { attachTo: document.body });
@@ -487,7 +534,11 @@ describe("WorkoutLog.vue", () => {
         "2 × Plank0:55",
       ]);
       expect(rows[0]!.find('[data-testid="record-star"]').exists()).toBe(true);
-      expect(rows[0]!.find("span").classes()).toContain("bg-red-400");
+      // Heavy by the name, the plank with no intensity under a divider
+      expect(card.find('[data-testid="workout-intensity"]').text()).toBe("Heavy");
+      expect(card.find('[data-testid="exercise-group-heavy"]').text()).not.toContain("Heavy");
+      expect(card.find('[data-testid="exercise-group-none"]').classes()).toContain("border-t-2");
+      expect(card.find('[data-testid="exercise-group-none"]').text()).toContain("Plank");
 
       const december = wrapper.find('[data-testid="month-December 2026"]');
       expect(december.attributes("aria-expanded")).toBe("true");

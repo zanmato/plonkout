@@ -183,18 +183,36 @@
               </div>
               <div class="mt-1.5 text-lg font-bold dark:text-white text-black mb-2">
                 {{ item.name }}
+                <!-- One intensity for the whole workout is said once, by the name -->
+                <NeoBadge
+                  v-if="cardIntensity(item)"
+                  :tone="cardIntensity(item)!"
+                  class="align-[3px] ml-1"
+                  data-testid="workout-intensity"
+                >
+                  {{ t(`exercise.intensity.${cardIntensity(item)}`) }}
+                </NeoBadge>
               </div>
+              <!--
+                A mixed workout groups its exercises, heavy then light, in the
+                order they were done, and those with no intensity last
+              -->
               <div
-                v-for="(row, rowIndex) in exerciseRows(item)"
+                v-for="group in exerciseGroups(item)"
+                :key="group.intensity ?? 'none'"
+                :class="group.divided ? 'mt-1.5 pt-1 border-t-2 border-zinc-300 dark:border-zinc-600' : 'not-first:mt-2'"
+                :data-testid="`exercise-group-${group.intensity ?? 'none'}`"
+              >
+                <div v-if="group.labelled" class="flex items-center gap-2 mb-0.5">
+                  <NeoBadge :tone="group.intensity!">{{ t(`exercise.intensity.${group.intensity}`) }}</NeoBadge>
+                  <span class="flex-1 h-0.5 bg-zinc-300 dark:bg-zinc-600" />
+                </div>
+              <div
+                v-for="(row, rowIndex) in group.rows"
                 :key="rowIndex"
                 class="flex items-center gap-2 py-1 text-sm leading-5"
                 data-testid="exercise-row"
               >
-                <span
-                  :class="['w-2 h-2 shrink-0 rounded-full border border-nb-border', intensityDot(row.intensity)]"
-                  :title="t(`exercise.intensity.${row.intensity || 'any'}`)"
-                  :aria-label="t(`exercise.intensity.${row.intensity || 'any'}`)"
-                />
                 <span class="flex-1 min-w-0 truncate opacity-80">{{ row.label }}</span>
                 <span
                   v-if="row.top"
@@ -208,6 +226,7 @@
                     data-testid="record-star"
                   >star</span>
                 </span>
+              </div>
               </div>
               <div
                 v-if="exerciseRows(item).length === 0"
@@ -235,6 +254,8 @@ import { usePlanSession } from "@/composables/usePlanSession";
 import { copyExercise } from "@/utils/copyExercise";
 import { parseDuration } from "@/utils/sets";
 import { startTime, weekdayDate } from "@/utils/dateFormat";
+import { INTENSITIES } from "@/utils/exerciseHistory";
+import NeoBadge from "@/components/NeoBadge.vue";
 import { useFormatLocale } from "@/composables/useFormatLocale";
 import { useToast } from "@/composables/useToast";
 import { useUnits } from "@/composables/useUnits";
@@ -294,7 +315,7 @@ interface ExerciseRow {
 const router = useRouter();
 const { t, d } = useI18n();
 const { formatLocale } = useFormatLocale();
-/** Today, for the relative dates on the cards */
+/** Today, so a card gives the year only for other years */
 const now = ref(new Date());
 const { showError } = useToast();
 const { start, starting } = usePlanSession();
@@ -775,13 +796,38 @@ function estimatedTop(index: number): number {
   return listTop + above;
 }
 
+/** The one intensity a workout's exercises have, those with none aside */
+function cardIntensity(workout: WorkoutSummary): Intensity | null {
+  const found = new Set(exerciseRows(workout).flatMap((row) => (row.intensity ? [row.intensity] : [])));
+  return found.size === 1 ? [...found][0]! : null;
+}
+
+interface ExerciseGroup {
+  intensity: Intensity | null;
+  rows: ExerciseRow[];
+  /** Headed by its intensity, in a mixed workout */
+  labelled: boolean;
+  /** The exercises with no intensity, set apart from the groups above */
+  divided: boolean;
+}
+
 /**
- * Tailwind classes of an exercise's intensity dot
+ * A card's exercises: heavy, light and those with no intensity, each in the
+ * order they were done. The groups are headed only when there are both
+ * heavy and light ones, a single intensity is said by the workout's name.
+ * Those with no intensity come last, set apart when there are others.
  */
-function intensityDot(intensity: Intensity | null): string {
-  if (intensity === "heavy") return "bg-red-400";
-  if (intensity === "light") return "bg-sky-300";
-  return "bg-nb-overlay dark:bg-zinc-800";
+function exerciseGroups(workout: WorkoutSummary): ExerciseGroup[] {
+  const rows = exerciseRows(workout);
+  const mixed = rows.some((row) => row.intensity) && !cardIntensity(workout);
+  const groups = ([...INTENSITIES, null] as const)
+    .map((intensity) => ({ intensity, rows: rows.filter((row) => row.intensity === intensity) }))
+    .filter((group) => group.rows.length > 0);
+  return groups.map((group, i) => ({
+    ...group,
+    labelled: mixed && group.intensity !== null,
+    divided: i > 0 && group.intensity === null,
+  }));
 }
 </script>
 
