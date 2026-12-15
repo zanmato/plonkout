@@ -3,9 +3,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import StrengthSetEditor from "@/components/StrengthSetEditor.vue";
 import type { Target, WorkoutExercise, WorkoutSet } from "@/types/domain";
 
-// The confetti library, loaded on the first record
-const confetti = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock("canvas-confetti", () => ({ default: confetti }));
+// The confetti library, loaded on the first record, firing on its own canvas
+const confetti = vi.hoisted(() => vi.fn((_options: object) => Promise.resolve()));
+vi.mock("canvas-confetti", () => ({ default: { create: () => confetti } }));
 
 const target = (fields: Partial<Target> = {}): Target => ({
   id: "40000000-0000-4000-8000-000000000001",
