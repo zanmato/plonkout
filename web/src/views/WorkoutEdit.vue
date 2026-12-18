@@ -22,26 +22,38 @@
       </template>
 
       <template #right>
+        <!--
+          The save spinner takes the more button's icon, or a box of the same
+          size before the first save, so the header never changes width. It
+          shows only for saves slower than a moment, see useDelayedFlag.
+        -->
         <NeoButton
           v-if="!isNew"
           variant="overlay"
           size="header"
+          :aria-label="showSaving ? t('workout.saving') : undefined"
           @click="showContextMenu = true"
         >
           <template #icon>
-            <span class="material-icons">more_vert</span>
+            <span
+              v-if="showSaving"
+              class="block w-4 h-4 border-2 border-nb-text border-t-transparent rounded-full animate-spin"
+              data-testid="saving-indicator"
+            ></span>
+            <span v-else class="material-icons">more_vert</span>
           </template>
         </NeoButton>
-        <!-- Auto-save indicator -->
         <div
-          v-if="saving"
-          class="h-10 shrink-0 flex items-center space-x-2 text-xs font-semibold text-black dark:text-white bg-nb-bg border-2 border-nb-border rounded-md px-3 shadow-brutal-sm"
-          data-testid="saving-indicator"
+          v-else
+          class="w-10 h-10 shrink-0 flex items-center justify-center"
+          role="status"
+          :aria-label="showSaving ? t('workout.saving') : undefined"
         >
-          <div
-            class="w-3 h-3 border-2 border-nb-text border-t-transparent rounded-full animate-spin"
-          ></div>
-          <span>{{ t("workout.saving") }}</span>
+          <span
+            v-if="showSaving"
+            class="block w-4 h-4 border-2 border-nb-text border-t-transparent rounded-full animate-spin"
+            data-testid="saving-indicator"
+          ></span>
         </div>
       </template>
     </NeoHeader>
@@ -588,6 +600,7 @@ import StrengthSetEditor from "@/components/StrengthSetEditor.vue";
 import CardioSetEditor from "@/components/CardioSetEditor.vue";
 import PlanComparison from "@/components/PlanComparison.vue";
 import { useToast } from "@/composables/useToast";
+import { useDelayedFlag } from "@/composables/useDelayedFlag";
 import { useUnits } from "@/composables/useUnits";
 import { useExerciseHistory } from "@/composables/useExerciseHistory";
 import { INTENSITIES, formatEntrySets } from "@/utils/exerciseHistory";
@@ -663,6 +676,7 @@ const workout = ref<Workout>({
 });
 
 const saving = ref(false);
+const showSaving = useDelayedFlag(saving);
 const showContextMenu = ref(false);
 const showExerciseSelector = ref(false);
 const showExerciseStats = ref(false);
